@@ -82,6 +82,12 @@ List<Override> _remote({
   activeHostProvider.overrideWith(() => _FakeActive(active)),
   relayBackendProvider.overrideWithValue(relay ?? FakeRelayBackend(user: sampleRelayUser)),
   hostLinkStatusProvider.overrideWith((ref, host) => Stream.value(host == active ? status : HostLinkStatus.idle)),
+  // These shots never talk to a real host: fail the transport at once, as the
+  // old empty-password guard used to, so no connection timer outlives the tree.
+  sshTransportFactoryProvider.overrideWithValue(
+    (params, verifyHostKey) async =>
+        throw const HostLinkError(HostLinkErrorKind.unreachable, 'test: no network'),
+  ),
   localRuntimeProvider.overrideWith(() => FakeRuntime(const LocalRuntimeState(loaded: true, status: runningStatus))),
 ];
 

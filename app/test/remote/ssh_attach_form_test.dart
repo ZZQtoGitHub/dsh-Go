@@ -14,10 +14,17 @@ import '../shell/golden_harness.dart';
 import 'support/fake_ssh.dart';
 
 void main() {
-  Future<ProviderContainer> pump(WidgetTester tester, SshHostConfig config, FakeSshServer server) async {
+  Future<ProviderContainer> pump(
+    WidgetTester tester,
+    SshHostConfig config,
+    FakeSshServer server, {
+    String? password = 'synthetic-password',
+  }) async {
     usePhoneSurface(tester);
     SharedPreferences.setMockInitialValues({HostsController.prefsKey: jsonEncode([config.toJson()])});
-    final secrets = MemorySecretStore({SshSecrets.passwordKey(config.id): 'synthetic-password'});
+    final secrets = MemorySecretStore(
+      password == null ? {} : {SshSecrets.passwordKey(config.id): password},
+    );
     await tester.pumpWidget(goldenApp(
       brightness: Brightness.light,
       overrides: [
@@ -107,5 +114,18 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
     expect(server.last.scripts.single, contains(r'kill "$P"'));
+  });
+
+  testWidgets('an empty password is allowed: the form reaches the transport instead of blocking', (tester) async {
+    final server = FakeSshServer();
+    // No stored password: password auth with an empty password (PermitEmptyPasswords).
+    await pump(tester, sampleSsh, server, password: null);
+    await tester.tap(find.widgetWithText(FilledButton, '测试连接'));
+    await tester.pump();
+    expect(server.connects, hasLength(1), reason: 'empty password no longer blocks the form');
+    expect((server.connects.single.secrets.password ?? ''), isEmpty, reason: 'the empty password is passed through as-is');
+    // Let the fake probe finish outside FakeAsync so no timers leak.
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
   });
 }
