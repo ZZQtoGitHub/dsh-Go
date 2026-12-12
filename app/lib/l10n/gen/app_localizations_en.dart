@@ -19680,36 +19680,6 @@ class L10nEn extends L10n {
   String get remoteSocks5HostRequired => 'Enter the proxy address (IP or hostname)';
 
   @override
-  String remoteErrProxyUnreachable(String proxy) {
-    return 'Can’t reach the SOCKS5 proxy $proxy';
-  }
-
-  @override
-  String remoteErrProxyTimeout(String proxy) {
-    return 'SOCKS5 proxy $proxy timed out';
-  }
-
-  @override
-  String remoteErrProxyAuthMethod(String proxy) {
-    return 'SOCKS5 proxy $proxy requires an unsupported authentication method';
-  }
-
-  @override
-  String remoteErrProxyAuthRejected(String proxy) {
-    return 'SOCKS5 proxy $proxy rejected the username or password';
-  }
-
-  @override
-  String remoteErrProxyConnectRejected(String proxy, String target) {
-    return 'SOCKS5 proxy $proxy couldn’t reach the target $target';
-  }
-
-  @override
-  String remoteErrProxyProtocol(String proxy) {
-    return 'SOCKS5 proxy $proxy returned an invalid handshake';
-  }
-
-  @override
   String get remoteRestartManaged => 'Restart managed DSH';
 
   @override
@@ -19937,6 +19907,36 @@ class L10nEn extends L10n {
 
   @override
   String get remoteErrNoFingerprint => 'Server didn’t provide a host fingerprint';
+
+  @override
+  String remoteErrProxyUnreachable(String proxy) {
+    return 'Can’t reach the SOCKS5 proxy $proxy';
+  }
+
+  @override
+  String remoteErrProxyTimeout(String proxy) {
+    return 'SOCKS5 proxy $proxy timed out';
+  }
+
+  @override
+  String remoteErrProxyAuthMethod(String proxy) {
+    return 'SOCKS5 proxy $proxy requires an unsupported authentication method';
+  }
+
+  @override
+  String remoteErrProxyAuthRejected(String proxy) {
+    return 'SOCKS5 proxy $proxy rejected the username or password';
+  }
+
+  @override
+  String remoteErrProxyConnectRejected(String proxy, String target) {
+    return 'SOCKS5 proxy $proxy couldn’t reach the target $target';
+  }
+
+  @override
+  String remoteErrProxyProtocol(String proxy) {
+    return 'SOCKS5 proxy $proxy returned an invalid handshake';
+  }
 
   @override
   String get remoteErrPasswordMissing => 'Enter a password';

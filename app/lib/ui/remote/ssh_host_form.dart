@@ -236,8 +236,8 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
       if (host.isEmpty) _F.host: context.l10n.remoteSshAddressRequired,
       if (user.isEmpty) _F.user: context.l10n.remoteSshUsernameRequired,
       if (port == null || port <= 0 || port > 65535) _F.port: '1–65535',
-      if (_auth == SshAuthMethod.password && _password.text.isEmpty)
-        _F.password: context.l10n.remoteSshPasswordRequired,
+      // Password auth allows an empty password: some servers run with
+      // PermitEmptyPasswords. Don't block the form; let the server answer.
       if (_auth == SshAuthMethod.privateKey && _privateKey.text.trim().isEmpty)
         _F.key: context.l10n.remoteSshKeyRequired,
       if (_dshMode == SshDshMode.attachOnly && (remotePort == null || remotePort < 1 || remotePort > 65535))

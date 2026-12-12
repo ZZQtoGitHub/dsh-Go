@@ -40,26 +40,19 @@ class Socks5Exception implements Exception {
 
   @override
   String toString() => 'Socks5Exception: $socks5Failure${detail == null ? '' : ' ($detail)'}';
-
-  String get debugLabel => socks5Failure.name;
 }
 
 /// An [SSHSocket] that reaches the SSH server through a SOCKS5 proxy.
 ///
 /// The SOCKS5 handshake (RFC 1928 greeting + RFC 1929 user/pass subnegotiation
-/// + CONNECT) consumes bytes from the same socket that then carries SSH. A
-/// single [StreamIterator] holds the read side through both phases: bytes are
-/// pulled exactly during the handshake, and any chunk read past the reply is
-/// buffered and replayed to SSH before the stream's remaining events.
+/// + CONNECT) and the SSH session share one socket. A single [_HandshakeReader]
+/// owns the read side for both: it pulls exact counts during the handshake and
+/// keeps whatever it read past the reply for SSH.
 class Socks5Socket implements SSHSocket {
-  Socks5Socket._(this._socket, this._reader, this._pending);
+  Socks5Socket._(this._socket, this._reader);
 
   final Socket _socket;
-  final _StreamPuller _reader;
-
-  /// Bytes read past the end of the handshake reply. Must be delivered before
-  /// the iterator's remaining events.
-  final Uint8List _pending;
+  final _HandshakeReader _reader;
 
   Stream<Uint8List>? _stream;
 
@@ -79,7 +72,7 @@ class Socks5Socket implements SSHSocket {
       throw Socks5Exception(Socks5Failure.proxyTimeout, detail: e);
     }
 
-    final reader = _StreamPuller(socket.cast<Uint8List>());
+    final reader = _HandshakeReader(socket);
     try {
       await _negotiate(reader, socket, host, port, proxy, timeout);
     } catch (e) {
@@ -87,11 +80,11 @@ class Socks5Socket implements SSHSocket {
       if (e is Socks5Exception) rethrow;
       throw Socks5Exception(Socks5Failure.protocol, detail: e);
     }
-    return Socks5Socket._(socket, reader, reader.takePending());
+    return Socks5Socket._(socket, reader);
   }
 
   static Future<void> _negotiate(
-    _StreamPuller read,
+    _HandshakeReader read,
     Socket socket,
     String host,
     int port,
@@ -102,10 +95,9 @@ class Socks5Socket implements SSHSocket {
     // fallback. A proxy that insists on auth when we offered none is reported
     // as such rather than silently downgraded.
     final methods = <int>[if (proxy.hasCredentials) 0x02, 0x00];
-    socket.add(Uint8List.fromList([0x05, methods.length, ...methods]));
-    await socket.flush();
+    await _send(socket, [0x05, methods.length, ...methods]);
 
-    final choice = await read.exactly(2, timeout);
+    final choice = await read.read(2, timeout);
     if (choice[0] != 0x05) throw const Socks5Exception(Socks5Failure.protocol, detail: 'bad greeting version');
     final method = choice[1];
     if (method == 0xff) throw const Socks5Exception(Socks5Failure.noAuthMethod);
@@ -118,35 +110,35 @@ class Socks5Socket implements SSHSocket {
       if (user.length > 255 || pass.length > 255) {
         throw const Socks5Exception(Socks5Failure.protocol, detail: 'credentials too long');
       }
-      socket.add(Uint8List.fromList([0x01, user.length, ...user, pass.length, ...pass]));
-      await socket.flush();
-      final auth = await read.exactly(2, timeout);
+      await _send(socket, [0x01, user.length, ...user, pass.length, ...pass]);
+      final auth = await read.read(2, timeout);
       if (auth[0] != 0x01) throw const Socks5Exception(Socks5Failure.protocol, detail: 'bad auth reply');
       if (auth[1] != 0x00) throw Socks5Exception(Socks5Failure.authRejected, detail: auth[1]);
     } else if (method != 0x00) {
       throw const Socks5Exception(Socks5Failure.protocol, detail: 'unknown auth method');
     }
 
-    // CONNECT request: domain names are resolved by the proxy (needed for
-    // hosts only reachable from the proxy's network); IP literals are sent as
-    // their packed address.
+    // CONNECT: domain names are resolved by the proxy (needed for hosts only
+    // reachable from its network); IP literals are sent as their packed form.
     final address = _encodeAddress(host);
-    socket.add(Uint8List.fromList([0x05, 0x01, 0x00, ...address, (port >> 8) & 0xff, port & 0xff]));
-    await socket.flush();
+    await _send(socket, [0x05, 0x01, 0x00, ...address, (port >> 8) & 0xff, port & 0xff]);
 
-    final reply = await read.exactly(4, timeout);
+    final reply = await read.read(4, timeout);
     if (reply[0] != 0x05) throw const Socks5Exception(Socks5Failure.protocol, detail: 'bad reply version');
-    if (reply[1] != 0x00) {
-      throw Socks5Exception(Socks5Failure.connectRejected, detail: reply[1]);
-    }
-    // Skip the bound address and port; their length depends on ATYP.
+    if (reply[1] != 0x00) throw Socks5Exception(Socks5Failure.connectRejected, detail: reply[1]);
+    // Skip the bound address and port; the address length depends on ATYP.
     final boundLength = switch (reply[3]) {
       0x01 => 4,
       0x04 => 16,
-      0x03 => (await read.exactly(1, timeout))[0],
+      0x03 => (await read.read(1, timeout))[0],
       _ => throw const Socks5Exception(Socks5Failure.protocol, detail: 'bad bound address type'),
     };
-    await read.exactly(boundLength + 2, timeout);
+    await read.read(boundLength + 2, timeout);
+  }
+
+  static Future<void> _send(Socket socket, List<int> bytes) async {
+    socket.add(Uint8List.fromList(bytes));
+    await socket.flush();
   }
 
   static List<int> _encodeAddress(String host) {
@@ -164,12 +156,7 @@ class Socks5Socket implements SSHSocket {
   }
 
   @override
-  Stream<Uint8List> get stream => _stream ??= _buildStream();
-
-  Stream<Uint8List> _buildStream() async* {
-    if (_pending.isNotEmpty) yield _pending;
-    yield* _reader.rest;
-  }
+  Stream<Uint8List> get stream => _stream ??= _reader.rest;
 
   @override
   StreamSink<List<int>> get sink => _socket;
@@ -187,55 +174,37 @@ class Socks5Socket implements SSHSocket {
   Future<void> flush() => _socket.flush();
 }
 
-/// Pulls exact byte counts from a chunked stream during the handshake and
-/// keeps the unconsumed tail of the last chunk for the SSH layer. Implemented
-/// with [StreamIterator] from dart:async so no extra package is needed.
-class _StreamPuller {
-  _StreamPuller(this._source);
+/// Reads exact byte counts off a chunked stream during the handshake, then
+/// yields the unconsumed tail followed by the rest of the stream for SSH.
+/// Built on [StreamIterator] so no extra package is needed.
+class _HandshakeReader {
+  _HandshakeReader(Stream<Uint8List> source) : _iterator = StreamIterator(source);
 
-  final Stream<Uint8List> _source;
-  late final StreamIterator<Uint8List> _it = StreamIterator<Uint8List>(_source);
-  Uint8List _pending = Uint8List(0);
+  final StreamIterator<Uint8List> _iterator;
+  Uint8List _buffer = Uint8List(0);
 
-  Future<Uint8List> exactly(int count, Duration timeout) async {
-    final out = BytesBuilder(copy: false);
-    if (_pending.isNotEmpty) {
-      if (_pending.length >= count) {
-        out.add(Uint8List.sublistView(_pending, 0, count));
-        _pending = Uint8List.sublistView(_pending, count);
-        return out.takeBytes();
+  Future<Uint8List> read(int count, Duration timeout) async {
+    while (_buffer.length < count) {
+      if (!await _iterator.moveNext().timeout(timeout)) {
+        throw const SocketException('SOCKS5 proxy closed during the handshake');
       }
-      out.add(_pending);
-      count -= _pending.length;
-      _pending = Uint8List(0);
-    }
-    while (count > 0) {
-      if (!await _it.moveNext().timeout(timeout)) {
-        throw const SocketException('stream closed during SOCKS5 handshake');
-      }
-      final chunk = _it.current;
+      final chunk = _iterator.current;
       if (chunk.isEmpty) continue;
-      if (chunk.length > count) {
-        out.add(Uint8List.sublistView(chunk, 0, count));
-        _pending = Uint8List.sublistView(chunk, count);
-        return out.takeBytes();
-      }
-      out.add(chunk);
-      count -= chunk.length;
+      _buffer = _buffer.isEmpty ? chunk : Uint8List.fromList([..._buffer, ...chunk]);
     }
-    return out.takeBytes();
+    final head = Uint8List.sublistView(_buffer, 0, count);
+    _buffer = Uint8List.sublistView(_buffer, count);
+    return head;
   }
 
-  /// The events not yet pulled from the iterator, for SSH after the handshake.
+  /// The buffered tail, then the events not yet pulled — the SSH byte stream.
   Stream<Uint8List> get rest async* {
-    while (await _it.moveNext()) {
-      yield _it.current;
+    if (_buffer.isNotEmpty) {
+      yield _buffer;
+      _buffer = Uint8List(0);
     }
-  }
-
-  Uint8List takePending() {
-    final value = _pending;
-    _pending = Uint8List(0);
-    return value;
+    while (await _iterator.moveNext()) {
+      yield _iterator.current;
+    }
   }
 }

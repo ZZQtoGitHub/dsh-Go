@@ -18722,36 +18722,6 @@ class L10nZh extends L10n {
   String get remoteSocks5HostRequired => '填写代理地址（IP 或域名）';
 
   @override
-  String remoteErrProxyUnreachable(String proxy) {
-    return '连不上 SOCKS5 代理 $proxy';
-  }
-
-  @override
-  String remoteErrProxyTimeout(String proxy) {
-    return 'SOCKS5 代理 $proxy 连接超时';
-  }
-
-  @override
-  String remoteErrProxyAuthMethod(String proxy) {
-    return 'SOCKS5 代理 $proxy 要求的认证方式不受支持';
-  }
-
-  @override
-  String remoteErrProxyAuthRejected(String proxy) {
-    return 'SOCKS5 代理 $proxy 拒绝了代理用户名或密码';
-  }
-
-  @override
-  String remoteErrProxyConnectRejected(String proxy, String target) {
-    return 'SOCKS5 代理 $proxy 无法连接到目标 $target';
-  }
-
-  @override
-  String remoteErrProxyProtocol(String proxy) {
-    return 'SOCKS5 代理 $proxy 的握手无效';
-  }
-
-  @override
   String get remoteRestartManaged => '重启托管 DSH';
 
   @override
@@ -18970,6 +18940,36 @@ class L10nZh extends L10n {
 
   @override
   String get remoteErrNoFingerprint => '服务器没有提供主机指纹';
+
+  @override
+  String remoteErrProxyUnreachable(String proxy) {
+    return '连不上 SOCKS5 代理 $proxy';
+  }
+
+  @override
+  String remoteErrProxyTimeout(String proxy) {
+    return 'SOCKS5 代理 $proxy 连接超时';
+  }
+
+  @override
+  String remoteErrProxyAuthMethod(String proxy) {
+    return 'SOCKS5 代理 $proxy 要求的认证方式不受支持';
+  }
+
+  @override
+  String remoteErrProxyAuthRejected(String proxy) {
+    return 'SOCKS5 代理 $proxy 拒绝了代理用户名或密码';
+  }
+
+  @override
+  String remoteErrProxyConnectRejected(String proxy, String target) {
+    return 'SOCKS5 代理 $proxy 无法连接到目标 $target';
+  }
+
+  @override
+  String remoteErrProxyProtocol(String proxy) {
+    return 'SOCKS5 代理 $proxy 的握手无效';
+  }
 
   @override
   String get remoteErrPasswordMissing => '还没有填写密码';

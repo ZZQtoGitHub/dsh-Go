@@ -122,9 +122,9 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell {
     List<SSHKeyPair>? identities;
     if (params.auth == SshAuthMethod.privateKey) {
       identities = await decodePrivateKey(params.secrets.privateKey ?? '', params.secrets.passphrase);
-    } else if ((params.secrets.password ?? '').isEmpty) {
-      throw HostLinkError(HostLinkErrorKind.authFailed, appL10n.remoteErrPasswordMissing);
     }
+    // Password auth: an empty password is legal (servers may run with
+    // PermitEmptyPasswords). Send it as-is and let the server decide.
 
     final SSHSocket socket;
     try {
@@ -154,7 +154,7 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell {
       username: params.username,
       compression: params.compression,
       identities: identities,
-      onPasswordRequest: params.auth == SshAuthMethod.password ? () => params.secrets.password : null,
+      onPasswordRequest: params.auth == SshAuthMethod.password ? () => params.secrets.password ?? '' : null,
       // Keyboard-interactive servers ask for the same password.
       onUserInfoRequest: params.auth == SshAuthMethod.password
           ? (request) => [for (final _ in request.prompts) params.secrets.password ?? '']
