@@ -10,6 +10,44 @@ enum SshDshMode { managed, attachOnly }
 /// The remote `dsh web` launch command used when none is configured.
 const defaultDshLaunchCommand = 'dsh web';
 
+/// Optional SOCKS5 proxy for the SSH connection. Only non-secret fields live
+/// here; the proxy password is kept in [SshSecrets] under `ssh.<id>.socks5`.
+class Socks5Settings {
+  const Socks5Settings({required this.host, this.port = 1080, this.username = ''});
+
+  final String host;
+  final int port;
+  final String username;
+
+  static const defaultPort = 1080;
+
+  /// Part of the connection identity: changing any of these opens a new SSH
+  /// session through a different path.
+  String get connectionKey => [host, port, username].join('\u0000');
+
+  Map<String, Object?> toJson() => {'host': host, 'port': port, 'username': username};
+
+  static Socks5Settings? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final host = raw['host'];
+    final port = raw['port'];
+    final username = raw['username'];
+    if (host is! String || host.trim().isEmpty) return null;
+    return Socks5Settings(
+      host: host.trim(),
+      port: port is int && port > 0 && port < 65536 ? port : defaultPort,
+      username: username is String ? username : '',
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is Socks5Settings && other.host == host && other.port == port && other.username == username;
+
+  @override
+  int get hashCode => Object.hash(host, port, username);
+}
+
 /// One saved SSH host. Persisted as JSON in SharedPreferences (no secrets).
 class SshHostConfig {
   const SshHostConfig({
@@ -26,6 +64,7 @@ class SshHostConfig {
     this.workingDirectory,
     this.hostKeyType,
     this.hostKeyFingerprint,
+    this.socks5,
   });
 
   /// Stable id (`ssh-<hex>`); also the secret-store namespace.
@@ -58,14 +97,27 @@ class SshHostConfig {
   final String? hostKeyType;
   final String? hostKeyFingerprint;
 
+  /// When set, the SSH TCP connection is opened through this SOCKS5 proxy.
+  /// Null means a direct connection.
+  final Socks5Settings? socks5;
+
   String get address => port == 22 ? '$user@$host' : '$user@$host:$port';
 
   bool get usesDefaultCommand => launchCommand.trim() == defaultDshLaunchCommand;
 
   /// Fields that require a new SSH session when they change (name and the
   /// pinned key don't).
-  String get connectionKey =>
-      [host, port, user, auth.name, dshMode.name, remotePort, compression, launchCommand.trim()].join('\u0000');
+  String get connectionKey => [
+        host,
+        port,
+        user,
+        auth.name,
+        dshMode.name,
+        remotePort,
+        compression,
+        launchCommand.trim(),
+        if (socks5 != null) 'socks5:${socks5!.connectionKey}',
+      ].join('\u0000');
 
   /// Changing where we connect forgets the pinned key: it belonged to the old
   /// machine.
@@ -82,6 +134,7 @@ class SshHostConfig {
     String? Function()? workingDirectory,
     String? Function()? hostKeyType,
     String? Function()? hostKeyFingerprint,
+    Socks5Settings? Function()? socks5,
   }) {
     final moved = (host != null && host != this.host) || (port != null && port != this.port);
     return SshHostConfig(
@@ -98,6 +151,7 @@ class SshHostConfig {
       workingDirectory: workingDirectory != null ? workingDirectory() : this.workingDirectory,
       hostKeyType: hostKeyType != null ? hostKeyType() : (moved ? null : this.hostKeyType),
       hostKeyFingerprint: hostKeyFingerprint != null ? hostKeyFingerprint() : (moved ? null : this.hostKeyFingerprint),
+      socks5: socks5 != null ? socks5() : this.socks5,
     );
   }
 
@@ -115,6 +169,7 @@ class SshHostConfig {
     if (workingDirectory != null) 'workingDirectory': workingDirectory,
     if (hostKeyType != null) 'hostKeyType': hostKeyType,
     if (hostKeyFingerprint != null) 'hostKeyFingerprint': hostKeyFingerprint,
+    if (socks5 != null) 'socks5': socks5!.toJson(),
   };
 
   static SshHostConfig? fromJson(Object? raw) {
@@ -145,6 +200,7 @@ class SshHostConfig {
       compression: raw['compression'] is bool ? raw['compression'] as bool : true,
       hostKeyType: raw['hostKeyType'] as String?,
       hostKeyFingerprint: raw['hostKeyFingerprint'] as String?,
+      socks5: Socks5Settings.fromJson(raw['socks5']),
     );
   }
 
@@ -169,17 +225,17 @@ class SshHostConfig {
       other.compression == compression &&
       other.workingDirectory == workingDirectory &&
       other.hostKeyType == hostKeyType &&
-      other.hostKeyFingerprint == hostKeyFingerprint;
+      other.hostKeyFingerprint == hostKeyFingerprint &&
+      other.socks5 == socks5;
 
   @override
-  int get hashCode =>
-      Object.hash(id, name, host, port, user, auth, launchCommand, dshMode, remotePort, compression,
-          workingDirectory, hostKeyType, hostKeyFingerprint);
+  int get hashCode => Object.hash(id, name, host, port, user, auth, launchCommand, dshMode, remotePort, compression,
+      workingDirectory, hostKeyType, hostKeyFingerprint, socks5);
 }
 
 /// The secret material for one SSH host, loaded from the [SecretStore].
 class SshSecrets {
-  const SshSecrets({this.password, this.privateKey, this.passphrase, this.attachToken});
+  const SshSecrets({this.password, this.privateKey, this.passphrase, this.attachToken, this.socks5Password});
 
   final String? password;
 
@@ -190,10 +246,15 @@ class SshSecrets {
   /// Launch token supplied by the owner of an existing DSH instance.
   final String? attachToken;
 
+  /// SOCKS5 proxy password. Stored independently of the SSH credentials so
+  /// enabling a proxy never overwrites a password or key.
+  final String? socks5Password;
+
   static String passwordKey(String hostId) => 'ssh.$hostId.password';
   static String privateKeyKey(String hostId) => 'ssh.$hostId.privateKey';
   static String passphraseKey(String hostId) => 'ssh.$hostId.passphrase';
   static String attachTokenKey(String hostId) => 'ssh.$hostId.attachToken';
+  static String socks5PasswordKey(String hostId) => 'ssh.$hostId.socks5Password';
 
   bool get isEmpty => (password == null || password!.isEmpty) && (privateKey == null || privateKey!.trim().isEmpty);
 }

@@ -11041,6 +11041,67 @@
   "remoteAttachWorkingDirectoryHelp": "既有实例不自动探测目录；请填远端绝对路径，留空则用 DSH 默认目录。",
   "remoteSshCompression": "SSH 压缩",
   "remoteSshCompressionHelp": "默认开启；认证后协商压缩，服务器不支持时自动回退无压缩。",
+
+  "remoteSocks5Title": "SOCKS5 代理",
+  "remoteSocks5Help": "让 SSH 连接先经过 SOCKS5 代理。适合主机只能从代理所在网络访问的情况；不走代理时留空。",
+  "remoteSocks5Enable": "使用 SOCKS5 代理",
+  "remoteSocks5ProxyHost": "代理地址",
+  "remoteSocks5ProxyPort": "代理端口",
+  "remoteSocks5ProxyUser": "代理用户名",
+  "remoteSocks5ProxyPassword": "代理密码",
+  "remoteSocks5OptionalAuth": "代理不需要认证时，用户名与密码留空。密码仅保存在本机安全存储。",
+  "remoteSocks5HostRequired": "填写代理地址（IP 或域名）",
+  "remoteErrProxyUnreachable": "连不上 SOCKS5 代理 {proxy}",
+  "@remoteErrProxyUnreachable": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyTimeout": "SOCKS5 代理 {proxy} 连接超时",
+  "@remoteErrProxyTimeout": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyAuthMethod": "SOCKS5 代理 {proxy} 要求的认证方式不受支持",
+  "@remoteErrProxyAuthMethod": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyAuthRejected": "SOCKS5 代理 {proxy} 拒绝了代理用户名或密码",
+  "@remoteErrProxyAuthRejected": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyConnectRejected": "SOCKS5 代理 {proxy} 无法连接到目标 {target}",
+  "@remoteErrProxyConnectRejected": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyProtocol": "SOCKS5 代理 {proxy} 的握手无效",
+  "@remoteErrProxyProtocol": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
   "remoteRestartManaged": "重启托管 DSH",
   "remoteRestartManagedWarning": "将停止并重启 App 记录的远端 DSH，可能中断其他客户端和进行中的对话。\n\n请确认无人使用后再继续。普通测试连接不会触发此操作。",
   "remoteErrSharedInstance": "远端托管 DSH 仍在运行，但启动命令不一致或缺少启动日志。\n\n为保护共享实例未自动重启。请核对配置、改用「只连接」，或在「编辑主机」中手动选择「重启托管 DSH」。",

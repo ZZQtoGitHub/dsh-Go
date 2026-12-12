@@ -11,6 +11,7 @@ import '../../diagnostics/redact.dart';
 import '../../l10n/l10n.dart';
 import '../link_status.dart';
 import 'remote_shell.dart';
+import 'socks5_socket.dart';
 import 'ssh_host_config.dart';
 
 /// A byte pipe to `host:port` on the remote side of the SSH connection.
@@ -60,6 +61,7 @@ class SshConnectParams {
     required this.secrets,
     this.compression = true,
     this.connectTimeout = const Duration(seconds: 12),
+    this.proxy,
   });
 
   factory SshConnectParams.of(SshHostConfig config, SshSecrets secrets) => SshConnectParams(
@@ -69,6 +71,14 @@ class SshConnectParams {
     auth: config.auth,
     secrets: secrets,
     compression: config.compression,
+    proxy: config.socks5 == null
+        ? null
+        : Socks5Config(
+            host: config.socks5!.host.trim(),
+            port: config.socks5!.port,
+            username: config.socks5!.username.trim(),
+            password: secrets.socks5Password,
+          ),
   );
 
   final String host;
@@ -78,6 +88,9 @@ class SshConnectParams {
   final SshSecrets secrets;
   final bool compression;
   final Duration connectTimeout;
+
+  /// Non-null opens the SSH TCP connection through this SOCKS5 proxy.
+  final Socks5Config? proxy;
 }
 
 /// One authenticated SSH connection.
@@ -115,7 +128,16 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell {
 
     final SSHSocket socket;
     try {
-      socket = await SSHSocket.connect(params.host, params.port, timeout: params.connectTimeout);
+      socket = params.proxy == null
+          ? await SSHSocket.connect(params.host, params.port, timeout: params.connectTimeout)
+          : await Socks5Socket.connect(
+              params.host,
+              params.port,
+              proxy: params.proxy!,
+              timeout: params.connectTimeout,
+            );
+    } on Socks5Exception catch (e) {
+      throw describeSocks5Error(e, params);
     } on SocketException catch (e) {
       throw describeSocketError(e, params);
     } on TimeoutException {
@@ -192,6 +214,51 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell {
         detail: appL10n.remotePrivateKeyFormats(e.toString()),
       );
     }
+  }
+
+  /// Maps a closed SOCKS5 failure vocabulary to person-readable errors. Proxy
+  /// failures mention the proxy, not the SSH host, so the person fixes the
+  /// right setting.
+  static HostLinkError describeSocks5Error(Socks5Exception e, SshConnectParams params) {
+    final proxy = params.proxy!;
+    final where = '${proxy.host}:${proxy.port}';
+    final detail = e.detail?.toString();
+    return switch (e.socks5Failure) {
+      Socks5Failure.proxyUnreachable => HostLinkError(
+          HostLinkErrorKind.unreachable,
+          appL10n.remoteErrProxyUnreachable(where),
+          detail: detail,
+          retryable: true,
+        ),
+      Socks5Failure.proxyTimeout => HostLinkError(
+          HostLinkErrorKind.unreachable,
+          appL10n.remoteErrProxyTimeout(where),
+          detail: detail,
+          retryable: true,
+        ),
+      Socks5Failure.noAuthMethod => HostLinkError(
+          HostLinkErrorKind.authFailed,
+          appL10n.remoteErrProxyAuthMethod(where),
+          detail: detail,
+        ),
+      Socks5Failure.authRejected => HostLinkError(
+          HostLinkErrorKind.authFailed,
+          appL10n.remoteErrProxyAuthRejected(where),
+          detail: detail,
+        ),
+      Socks5Failure.connectRejected => HostLinkError(
+          HostLinkErrorKind.unreachable,
+          appL10n.remoteErrProxyConnectRejected(where, '${params.host}:${params.port}'),
+          detail: detail,
+          retryable: true,
+        ),
+      Socks5Failure.protocol => HostLinkError(
+          HostLinkErrorKind.unreachable,
+          appL10n.remoteErrProxyProtocol(where),
+          detail: detail,
+          retryable: true,
+        ),
+    };
   }
 
   static HostLinkError describeSocketError(SocketException e, SshConnectParams params) {

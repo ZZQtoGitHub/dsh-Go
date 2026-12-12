@@ -51,8 +51,12 @@ void main() {
     );
     await tester.ensureVisible(token);
     await tester.enterText(token, 'synthetic-token');
-    await tester.ensureVisible(find.byType(Switch));
-    await tester.tap(find.byType(Switch));
+    final compressionSwitch = find.descendant(
+      of: find.ancestor(of: find.text('SSH 压缩'), matching: find.byType(MergeSemantics)),
+      matching: find.byType(Switch),
+    );
+    await tester.ensureVisible(compressionSwitch);
+    await tester.tap(compressionSwitch);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '保存'));
     await tester.pumpAndSettle();

@@ -6,6 +6,7 @@ import '../../l10n/l10n.dart';
 import '../link_status.dart';
 import 'local_forward.dart';
 import 'remote_bootstrap.dart';
+import 'socks5_socket.dart';
 import 'ssh_host_config.dart';
 import 'ssh_transport.dart';
 
@@ -640,16 +641,29 @@ class SshHostLink implements HostLink {
 
 /// Connects just far enough to read the server's host key, without logging
 /// in: used to ask "trust this host?" before a host becomes active.
-Future<PresentedHostKey> fetchHostKey(SshHostConfig config, {SshTransportFactory? transportFactory}) async {
+Future<PresentedHostKey> fetchHostKey(
+  SshHostConfig config, {
+  SshTransportFactory? transportFactory,
+  SshSecrets secrets = const SshSecrets(password: 'x'),
+}) async {
   PresentedHostKey? seen;
-  // A dummy password: verification happens before authentication, and the
-  // verifier refuses, so nothing is ever sent.
+  // A dummy SSH password: verification happens before authentication, and the
+  // verifier refuses, so nothing is ever sent. Proxy credentials, if any, are
+  // real — the SOCKS5 handshake happens before SSH and must succeed.
   final params = SshConnectParams(
     host: config.host.trim(),
     port: config.port,
     username: config.user.trim(),
     auth: SshAuthMethod.password,
-    secrets: const SshSecrets(password: 'x'),
+    secrets: secrets,
+    proxy: config.socks5 == null
+        ? null
+        : Socks5Config(
+            host: config.socks5!.host.trim(),
+            port: config.socks5!.port,
+            username: config.socks5!.username.trim(),
+            password: secrets.socks5Password,
+          ),
   );
   try {
     final transport = await (transportFactory ?? DartSshTransport.connect)(params, (key) {

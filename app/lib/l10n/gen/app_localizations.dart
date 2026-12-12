@@ -34434,6 +34434,96 @@ abstract class L10n {
   /// **'默认开启；认证后协商压缩，服务器不支持时自动回退无压缩。'**
   String get remoteSshCompressionHelp;
 
+  /// No description provided for @remoteSocks5Title.
+  ///
+  /// In zh, this message translates to:
+  /// **'SOCKS5 代理'**
+  String get remoteSocks5Title;
+
+  /// No description provided for @remoteSocks5Help.
+  ///
+  /// In zh, this message translates to:
+  /// **'让 SSH 连接先经过 SOCKS5 代理。适合主机只能从代理所在网络访问的情况；不走代理时留空。'**
+  String get remoteSocks5Help;
+
+  /// No description provided for @remoteSocks5Enable.
+  ///
+  /// In zh, this message translates to:
+  /// **'使用 SOCKS5 代理'**
+  String get remoteSocks5Enable;
+
+  /// No description provided for @remoteSocks5ProxyHost.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理地址'**
+  String get remoteSocks5ProxyHost;
+
+  /// No description provided for @remoteSocks5ProxyPort.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理端口'**
+  String get remoteSocks5ProxyPort;
+
+  /// No description provided for @remoteSocks5ProxyUser.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理用户名'**
+  String get remoteSocks5ProxyUser;
+
+  /// No description provided for @remoteSocks5ProxyPassword.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理密码'**
+  String get remoteSocks5ProxyPassword;
+
+  /// No description provided for @remoteSocks5OptionalAuth.
+  ///
+  /// In zh, this message translates to:
+  /// **'代理不需要认证时，用户名与密码留空。密码仅保存在本机安全存储。'**
+  String get remoteSocks5OptionalAuth;
+
+  /// No description provided for @remoteSocks5HostRequired.
+  ///
+  /// In zh, this message translates to:
+  /// **'填写代理地址（IP 或域名）'**
+  String get remoteSocks5HostRequired;
+
+  /// No description provided for @remoteErrProxyUnreachable.
+  ///
+  /// In zh, this message translates to:
+  /// **'连不上 SOCKS5 代理 {proxy}'**
+  String remoteErrProxyUnreachable(String proxy);
+
+  /// No description provided for @remoteErrProxyTimeout.
+  ///
+  /// In zh, this message translates to:
+  /// **'SOCKS5 代理 {proxy} 连接超时'**
+  String remoteErrProxyTimeout(String proxy);
+
+  /// No description provided for @remoteErrProxyAuthMethod.
+  ///
+  /// In zh, this message translates to:
+  /// **'SOCKS5 代理 {proxy} 要求的认证方式不受支持'**
+  String remoteErrProxyAuthMethod(String proxy);
+
+  /// No description provided for @remoteErrProxyAuthRejected.
+  ///
+  /// In zh, this message translates to:
+  /// **'SOCKS5 代理 {proxy} 拒绝了代理用户名或密码'**
+  String remoteErrProxyAuthRejected(String proxy);
+
+  /// No description provided for @remoteErrProxyConnectRejected.
+  ///
+  /// In zh, this message translates to:
+  /// **'SOCKS5 代理 {proxy} 无法连接到目标 {target}'**
+  String remoteErrProxyConnectRejected(String proxy, String target);
+
+  /// No description provided for @remoteErrProxyProtocol.
+  ///
+  /// In zh, this message translates to:
+  /// **'SOCKS5 代理 {proxy} 的握手无效'**
+  String remoteErrProxyProtocol(String proxy);
+
   /// No description provided for @remoteRestartManaged.
   ///
   /// In zh, this message translates to:

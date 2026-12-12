@@ -19651,6 +19651,65 @@ class L10nEn extends L10n {
       'On by default. Enables compression after auth, falling back to uncompressed if unsupported.';
 
   @override
+  String get remoteSocks5Title => 'SOCKS5 proxy';
+
+  @override
+  String get remoteSocks5Help =>
+      'Route the SSH connection through a SOCKS5 proxy. Useful when the host is only reachable from the proxy’s network. Leave off to connect directly.';
+
+  @override
+  String get remoteSocks5Enable => 'Use a SOCKS5 proxy';
+
+  @override
+  String get remoteSocks5ProxyHost => 'Proxy address';
+
+  @override
+  String get remoteSocks5ProxyPort => 'Proxy port';
+
+  @override
+  String get remoteSocks5ProxyUser => 'Proxy username';
+
+  @override
+  String get remoteSocks5ProxyPassword => 'Proxy password';
+
+  @override
+  String get remoteSocks5OptionalAuth =>
+      'Leave username and password empty if the proxy needs no authentication. The password is stored securely on this phone only.';
+
+  @override
+  String get remoteSocks5HostRequired => 'Enter the proxy address (IP or hostname)';
+
+  @override
+  String remoteErrProxyUnreachable(String proxy) {
+    return 'Can’t reach the SOCKS5 proxy $proxy';
+  }
+
+  @override
+  String remoteErrProxyTimeout(String proxy) {
+    return 'SOCKS5 proxy $proxy timed out';
+  }
+
+  @override
+  String remoteErrProxyAuthMethod(String proxy) {
+    return 'SOCKS5 proxy $proxy requires an unsupported authentication method';
+  }
+
+  @override
+  String remoteErrProxyAuthRejected(String proxy) {
+    return 'SOCKS5 proxy $proxy rejected the username or password';
+  }
+
+  @override
+  String remoteErrProxyConnectRejected(String proxy, String target) {
+    return 'SOCKS5 proxy $proxy couldn’t reach the target $target';
+  }
+
+  @override
+  String remoteErrProxyProtocol(String proxy) {
+    return 'SOCKS5 proxy $proxy returned an invalid handshake';
+  }
+
+  @override
   String get remoteRestartManaged => 'Restart managed DSH';
 
   @override

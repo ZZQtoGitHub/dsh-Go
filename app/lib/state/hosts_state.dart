@@ -215,6 +215,12 @@ class HostsController extends Notifier<HostsState> {
       SshSecrets.attachTokenKey(id),
       config.dshMode == SshDshMode.attachOnly ? secrets.attachToken?.trim() : null,
     );
+    // Proxy password is independent of the SSH auth method; clear it when no
+    // proxy is configured so disabling the proxy leaves no stale credential.
+    await put(
+      SshSecrets.socks5PasswordKey(id),
+      config.socks5 == null ? null : secrets.socks5Password,
+    );
   }
 
   /// Editors need a complete read before writing the loaded credentials back.
@@ -228,11 +234,15 @@ class HostsController extends Notifier<HostsState> {
       }
     }
 
+    // Only hosts configured with a proxy have a stored proxy password. Skip
+    // the read otherwise so ordinary hosts keep their four-secret load path.
+    final hasProxy = state.ssh.any((h) => h.id == id && h.socks5 != null);
     return SshSecrets(
       password: await get(SshSecrets.passwordKey(id)),
       privateKey: await get(SshSecrets.privateKeyKey(id)),
       passphrase: await get(SshSecrets.passphraseKey(id)),
       attachToken: await get(SshSecrets.attachTokenKey(id)),
+      socks5Password: hasProxy ? await get(SshSecrets.socks5PasswordKey(id)) : null,
     );
   }
 
@@ -246,6 +256,7 @@ class HostsController extends Notifier<HostsState> {
       SshSecrets.privateKeyKey(id),
       SshSecrets.passphraseKey(id),
       SshSecrets.attachTokenKey(id),
+      SshSecrets.socks5PasswordKey(id),
     ]) {
       try {
         await _secrets.delete(key);

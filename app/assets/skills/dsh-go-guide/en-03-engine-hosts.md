@@ -136,6 +136,8 @@ Managed mode refuses to replace a live instance whose start command differs or l
 
 **SSH compression** is on by default, negotiating compression after authentication. Unsupported servers continue uncompressed. Turn it off in the host form if needed; save and establish a new SSH connection to apply.
 
+SOCKS5 proxy (optional): only enable **Use a SOCKS5 proxy** in the host form when the host sits behind a proxy. Enter the proxy address and port, plus an optional proxy username and password; the password is stored only in this phone's secure storage. While enabled, every SSH connection (including the first host-key check) goes through the proxy, and the proxy resolves the destination host. With no username filled in, it connects without authentication. An unreachable proxy, rejected credentials, or a refused CONNECT is reported as an error and never falls back to a direct connection; turn the switch off, save, and reconnect to return to direct.
+
 To change or delete a host, tap **Edit** next to it to open **Edit host**; **Delete this host** is at the bottom. Deleting removes only the settings, password, key and launch token saved on this phone; DSH and chats on the host stay.
 
 ## DSH Remote

@@ -18695,6 +18695,63 @@ class L10nZh extends L10n {
   String get remoteSshCompressionHelp => '默认开启；认证后协商压缩，服务器不支持时自动回退无压缩。';
 
   @override
+  String get remoteSocks5Title => 'SOCKS5 代理';
+
+  @override
+  String get remoteSocks5Help => '让 SSH 连接先经过 SOCKS5 代理。适合主机只能从代理所在网络访问的情况；不走代理时留空。';
+
+  @override
+  String get remoteSocks5Enable => '使用 SOCKS5 代理';
+
+  @override
+  String get remoteSocks5ProxyHost => '代理地址';
+
+  @override
+  String get remoteSocks5ProxyPort => '代理端口';
+
+  @override
+  String get remoteSocks5ProxyUser => '代理用户名';
+
+  @override
+  String get remoteSocks5ProxyPassword => '代理密码';
+
+  @override
+  String get remoteSocks5OptionalAuth => '代理不需要认证时，用户名与密码留空。密码仅保存在本机安全存储。';
+
+  @override
+  String get remoteSocks5HostRequired => '填写代理地址（IP 或域名）';
+
+  @override
+  String remoteErrProxyUnreachable(String proxy) {
+    return '连不上 SOCKS5 代理 $proxy';
+  }
+
+  @override
+  String remoteErrProxyTimeout(String proxy) {
+    return 'SOCKS5 代理 $proxy 连接超时';
+  }
+
+  @override
+  String remoteErrProxyAuthMethod(String proxy) {
+    return 'SOCKS5 代理 $proxy 要求的认证方式不受支持';
+  }
+
+  @override
+  String remoteErrProxyAuthRejected(String proxy) {
+    return 'SOCKS5 代理 $proxy 拒绝了代理用户名或密码';
+  }
+
+  @override
+  String remoteErrProxyConnectRejected(String proxy, String target) {
+    return 'SOCKS5 代理 $proxy 无法连接到目标 $target';
+  }
+
+  @override
+  String remoteErrProxyProtocol(String proxy) {
+    return 'SOCKS5 代理 $proxy 的握手无效';
+  }
+
+  @override
   String get remoteRestartManaged => '重启托管 DSH';
 
   @override

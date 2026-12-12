@@ -113,7 +113,12 @@ Future<bool> activateHost(BuildContext context, WidgetRef ref, HostRef host) asy
       PresentedHostKey? key;
       String? error;
       try {
-        key = await fetchHostKey(config, transportFactory: ref.read(sshTransportFactoryProvider));
+        final secrets = await ref.read(hostsProvider.notifier).loadSecrets(config.id);
+        key = await fetchHostKey(
+          config,
+          transportFactory: ref.read(sshTransportFactoryProvider),
+          secrets: secrets,
+        );
       } on HostLinkError catch (e) {
         error = e.message;
       } catch (e) {

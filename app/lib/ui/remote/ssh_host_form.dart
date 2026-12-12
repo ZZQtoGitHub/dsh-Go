@@ -55,8 +55,13 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
   final _passphrase = TextEditingController();
   final _attachToken = TextEditingController();
   late final _remotePort = TextEditingController(text: '${widget.existing?.remotePort ?? 3080}');
+  late final _proxyHost = TextEditingController(text: widget.existing?.socks5?.host ?? '');
+  late final _proxyPort = TextEditingController(text: '${widget.existing?.socks5?.port ?? Socks5Settings.defaultPort}');
+  late final _proxyUser = TextEditingController(text: widget.existing?.socks5?.username ?? '');
+  final _proxyPassword = TextEditingController();
   late SshDshMode _dshMode = widget.existing?.dshMode ?? SshDshMode.managed;
   late bool _compression = widget.existing?.compression ?? true;
+  late bool _socks5Enabled = widget.existing?.socks5 != null;
 
   late SshAuthMethod _auth = widget.existing?.auth ?? SshAuthMethod.password;
   late String? _keyType = widget.existing?.hostKeyType;
@@ -98,6 +103,10 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     _passphrase,
     _attachToken,
     _remotePort,
+    _proxyHost,
+    _proxyPort,
+    _proxyUser,
+    _proxyPassword,
   ]);
 
   String _signature() => jsonEncode({
@@ -115,6 +124,11 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     'remotePort': _remotePort.text,
     'attachToken': _attachToken.text,
     'compression': _compression,
+    'socks5Enabled': _socks5Enabled,
+    'proxyHost': _proxyHost.text,
+    'proxyPort': _proxyPort.text,
+    'proxyUser': _proxyUser.text,
+    'proxyPassword': _proxyPassword.text,
     'keyType': _keyType,
     'keyFingerprint': _keyFingerprint,
     'keyFor': _keyFor,
@@ -139,7 +153,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
 
   Future<void> _loadSecrets() async {
     final clean = jsonDecode(_clean) as Map<String, dynamic>;
-    final controllers = [_password, _privateKey, _passphrase, _attachToken];
+    final controllers = [_password, _privateKey, _passphrase, _attachToken, _proxyPassword];
     final initial = {for (final controller in controllers) controller: controller.text};
     final edited = <TextEditingController>{};
     void trackEdits() {
@@ -171,6 +185,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
       if (!edited.contains(_privateKey)) _privateKey.text = secrets.privateKey ?? '';
       if (!edited.contains(_passphrase)) _passphrase.text = secrets.passphrase ?? '';
       if (!edited.contains(_attachToken)) _attachToken.text = secrets.attachToken ?? '';
+      if (!edited.contains(_proxyPassword)) _proxyPassword.text = secrets.socks5Password ?? '';
       // Hydrate only the original secret values in the clean baseline. Other
       // fields may have been edited while secure storage was being read.
       _clean = jsonEncode({
@@ -179,6 +194,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
         'privateKey': secrets.privateKey ?? '',
         'passphrase': secrets.passphrase ?? '',
         'attachToken': secrets.attachToken ?? '',
+        'proxyPassword': secrets.socks5Password ?? '',
       });
     });
   }
@@ -199,6 +215,10 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
       _passphrase,
       _attachToken,
       _remotePort,
+      _proxyHost,
+      _proxyPort,
+      _proxyUser,
+      _proxyPassword,
     ]) {
       c.dispose();
     }
@@ -211,6 +231,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     final user = _user.text.trim();
     final port = int.tryParse(_port.text.trim());
     final remotePort = int.tryParse(_remotePort.text.trim());
+    final proxyPort = int.tryParse(_proxyPort.text.trim());
     final errors = <_F, String>{
       if (host.isEmpty) _F.host: context.l10n.remoteSshAddressRequired,
       if (user.isEmpty) _F.user: context.l10n.remoteSshUsernameRequired,
@@ -223,6 +244,10 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
         _F.remotePort: '1–65535',
       if (_dshMode == SshDshMode.attachOnly && _attachToken.text.trim().isEmpty)
         _F.attachToken: context.l10n.remoteErrAttachSettings,
+      if (_socks5Enabled && _proxyHost.text.trim().isEmpty)
+        _F.proxyHost: context.l10n.remoteSocks5HostRequired,
+      if (_socks5Enabled && (proxyPort == null || proxyPort <= 0 || proxyPort > 65535))
+        _F.proxyPort: '1–65535',
     };
     setState(() {
       _errors = errors;
@@ -259,6 +284,13 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
       workingDirectory: _cwd.text.trim().isEmpty ? null : _cwd.text.trim(),
       hostKeyType: keyValid ? _keyType : null,
       hostKeyFingerprint: keyValid ? _keyFingerprint : null,
+      socks5: _socks5Enabled
+          ? Socks5Settings(
+              host: _proxyHost.text.trim(),
+              port: proxyPort ?? Socks5Settings.defaultPort,
+              username: _proxyUser.text.trim(),
+            )
+          : null,
     );
   }
 
@@ -272,6 +304,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     privateKey: _privateKey.text,
     passphrase: _passphrase.text,
     attachToken: _attachToken.text.trim(),
+    socks5Password: _socks5Enabled ? _proxyPassword.text : null,
   );
 
   Future<void> _runTest({bool restart = false}) async {
@@ -748,6 +781,77 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
               ],
             ),
             SettingsSection(
+              title: l10n.remoteSocks5Title,
+              footer: Text(l10n.remoteSocks5Help),
+              children: [
+                SettingsSwitchTile(
+                  title: l10n.remoteSocks5Enable,
+                  value: _socks5Enabled,
+                  onChanged: (v) => setState(() => _socks5Enabled = v),
+                ),
+                if (_socks5Enabled)
+                  FormFieldGroup(
+                    children: [
+                      FormFieldBlock(
+                        key: _fieldKeys[_F.proxyHost],
+                        error: _errors[_F.proxyHost],
+                        label: l10n.remoteSocks5ProxyHost,
+                        child: TextField(
+                          controller: _proxyHost,
+                          keyboardType: TextInputType.url,
+                          autocorrect: false,
+                          textInputAction: TextInputAction.next,
+                          style: mono,
+                          onChanged: (_) => _edited(_F.proxyHost),
+                          decoration: InputDecoration(
+                            hintText: '127.0.0.1',
+                            error: _errors[_F.proxyHost] == null ? null : const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                      FormFieldBlock(
+                        key: _fieldKeys[_F.proxyPort],
+                        error: _errors[_F.proxyPort],
+                        label: l10n.remoteSocks5ProxyPort,
+                        child: TextField(
+                          controller: _proxyPort,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                          textInputAction: TextInputAction.next,
+                          style: mono,
+                          onChanged: (_) => _edited(_F.proxyPort),
+                          decoration: InputDecoration(
+                            error: _errors[_F.proxyPort] == null ? null : const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                      FormFieldBlock(
+                        label: l10n.remoteSocks5ProxyUser,
+                        helper: l10n.remoteSocks5OptionalAuth,
+                        child: TextField(
+                          controller: _proxyUser,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          textInputAction: TextInputAction.next,
+                          style: mono,
+                        ),
+                      ),
+                      FormFieldBlock(
+                        label: l10n.remoteSocks5ProxyPassword,
+                        child: TextField(
+                          controller: _proxyPassword,
+                          obscureText: true,
+                          obscuringCharacter: '•',
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          enableIMEPersonalizedLearning: false,
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+            SettingsSection(
               title: l10n.remoteHostFingerprint,
               children: [
                 if (!_keyMatches)
@@ -853,7 +957,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
 }
 
 /// The fields of a form page.
-enum _F { host, user, port, password, key, remotePort, attachToken }
+enum _F { host, user, port, password, key, remotePort, attachToken, proxyHost, proxyPort }
 
 /// A compact text action in a field label row; its label ends flush with the
 /// field's edge.
