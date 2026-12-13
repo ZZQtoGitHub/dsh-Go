@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:dsh_app/remote/link_status.dart';
 import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/compose_inbox.dart';
@@ -36,6 +37,13 @@ void main() {
           networkKicksProvider.overrideWithValue(const Stream.empty()),
           relayBackendProvider.overrideWithValue(relay),
           hostLinkStatusProvider.overrideWith((ref, host) => Stream.value(HostLinkStatus.idle)),
+          // Empty SSH passwords are legal, so these widget tests would otherwise dial
+          // the seeded sample host and leave its 12s connect timer pending. Fail the
+          // transport at once to keep them network-free.
+          sshTransportFactoryProvider.overrideWithValue(
+            (params, verifyHostKey) async =>
+                throw const HostLinkError(HostLinkErrorKind.unreachable, 'test: no network'),
+          ),
           localRuntimeProvider.overrideWith(
             () => FakeRuntime(const LocalRuntimeState(loaded: true, status: runningStatus)),
           ),
@@ -70,6 +78,13 @@ void main() {
           networkKicksProvider.overrideWithValue(const Stream.empty()),
           relayBackendProvider.overrideWithValue(relay),
           hostLinkStatusProvider.overrideWith((ref, host) => Stream.value(HostLinkStatus.idle)),
+          // Empty SSH passwords are legal, so these widget tests would otherwise dial
+          // the seeded sample host and leave its 12s connect timer pending. Fail the
+          // transport at once to keep them network-free.
+          sshTransportFactoryProvider.overrideWithValue(
+            (params, verifyHostKey) async =>
+                throw const HostLinkError(HostLinkErrorKind.unreachable, 'test: no network'),
+          ),
           localRuntimeProvider.overrideWith(
             () => FakeRuntime(const LocalRuntimeState(loaded: true, status: runningStatus)),
           ),
@@ -97,6 +112,13 @@ void main() {
           networkKicksProvider.overrideWithValue(const Stream.empty()),
           relayBackendProvider.overrideWithValue(FakeRelayBackend()),
           hostLinkStatusProvider.overrideWith((ref, host) => Stream.value(HostLinkStatus.idle)),
+          // Empty SSH passwords are legal, so these widget tests would otherwise dial
+          // the seeded sample host and leave its 12s connect timer pending. Fail the
+          // transport at once to keep them network-free.
+          sshTransportFactoryProvider.overrideWithValue(
+            (params, verifyHostKey) async =>
+                throw const HostLinkError(HostLinkErrorKind.unreachable, 'test: no network'),
+          ),
           localRuntimeProvider.overrideWith(
             () => FakeRuntime(const LocalRuntimeState(loaded: true, status: runningStatus)),
           ),
