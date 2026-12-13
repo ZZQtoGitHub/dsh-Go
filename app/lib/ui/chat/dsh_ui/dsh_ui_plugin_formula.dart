@@ -85,12 +85,16 @@ double _finite(double n) {
   return n;
 }
 
+/// The SDK's clamp: bounds that are equal but signed zeros (`0, -0`) pass the
+/// order check, which [num.clamp] would reject.
+double _clamp(List<double> a) => a[1] <= a[2] ? math.max(a[1], math.min(a[2], a[0])) : _fail();
+
 /// The base language's functions by name: how many arguments, and what they do.
 final Map<String, (int, int, double Function(List<double>))> _baseFunctions = {
   'abs': (1, 1, (a) => a[0].abs()),
   'min': (2, 2, (a) => math.min(a[0], a[1])),
   'max': (2, 2, (a) => math.max(a[0], a[1])),
-  'clamp': (3, 3, (a) => a[1] <= a[2] ? a[0].clamp(a[1], a[2]) : _fail()),
+  'clamp': (3, 3, _clamp),
 };
 
 /// The live card's functions. `if` is not here: it evaluates only the branch
@@ -99,7 +103,7 @@ final Map<String, (int, int, double Function(List<double>))> _functions = {
   'abs': (1, 1, (a) => a[0].abs()),
   'min': (2, 8, (a) => a.reduce(math.min)),
   'max': (2, 8, (a) => a.reduce(math.max)),
-  'clamp': (3, 3, (a) => a[1] <= a[2] ? a[0].clamp(a[1], a[2]) : _fail()),
+  'clamp': (3, 3, _clamp),
   'sqrt': (1, 1, (a) => math.sqrt(a[0])),
   'pow': (2, 2, (a) => math.pow(a[0], a[1]).toDouble()),
   'exp': (1, 1, (a) => math.exp(a[0])),

@@ -40,10 +40,16 @@ final _scrollingGestures = <Factory<OneSequenceGestureRecognizer>>{
 };
 
 class DshAppLive extends StatefulWidget {
-  const DshAppLive({super.key, required this.source, required this.title});
+  const DshAppLive({super.key, required this.source, required this.title, this.html = false, this.onSource});
 
   final String source;
   final String title;
+
+  /// A plain ```html block (see [DshAppSession.html]).
+  final bool html;
+
+  /// Shows the source in place of the card; null: the source opens in a sheet.
+  final VoidCallback? onSource;
 
   @override
   State<DshAppLive> createState() => _DshAppLiveState();
@@ -87,6 +93,11 @@ class _DshAppLiveState extends State<DshAppLive> {
   Timer? _heightTimer;
   bool _ghostGone = false;
   ScrollPosition? _position;
+
+  /// The list is being dragged or flung: cards it passes don't start (a
+  /// WebView made and dropped for each would stutter the fling); the ones
+  /// near the screen once it settles do.
+  ValueListenable<bool>? _scrolling;
   bool _checkQueued = false;
   late final AppLifecycleListener _lifecycle;
   late DshAppLook _look;
@@ -111,7 +122,9 @@ class _DshAppLiveState extends State<DshAppLive> {
     final position = Scrollable.maybeOf(context)?.position;
     if (position != _position) {
       _position?.removeListener(_scheduleCheck);
+      _scrolling?.removeListener(_onScrolling);
       _position = position?..addListener(_scheduleCheck);
+      _scrolling = position?.isScrollingNotifier?..addListener(_onScrolling);
     }
     _scheduleCheck();
   }
@@ -120,10 +133,21 @@ class _DshAppLiveState extends State<DshAppLive> {
   void dispose() {
     DshAppBudget.instance.removeListener(_onBudget);
     _position?.removeListener(_scheduleCheck);
+    _scrolling?.removeListener(_onScrolling);
     _lifecycle.dispose();
     _heightTimer?.cancel();
     _stop();
     super.dispose();
+  }
+
+  bool get _flinging => _scrolling?.value ?? false;
+
+  /// The list came to rest: start here if it is near, or take a place freed
+  /// while it moved.
+  void _onScrolling() {
+    if (_flinging) return;
+    _scheduleCheck();
+    _onBudget();
   }
 
   /// The App went to the background or came back. No frame comes while it
@@ -175,7 +199,7 @@ class _DshAppLiveState extends State<DshAppLive> {
       // closing each other.
       if (!_near) {
         _tried = false;
-      } else if (!_tried && _auto && _routeVisible && _foreground && DshAppBudget.instance.ready) {
+      } else if (!_tried && _auto && _routeVisible && _foreground && DshAppBudget.instance.ready && !_flinging) {
         _tried = true;
         _run(user: false);
       }
@@ -209,7 +233,7 @@ class _DshAppLiveState extends State<DshAppLive> {
   /// Another app stopped: one waiting on screen takes its place. Or the
   /// phone's size came in: one near the screen starts now.
   void _onBudget() {
-    if (!mounted || !_auto || _session != null || !_near || !_routeVisible || !_foreground) return;
+    if (!mounted || !_auto || _session != null || !_near || !_routeVisible || !_foreground || _flinging) return;
     if (_waiting) {
       _run(user: false, evict: false);
     } else if (!_tried) {
@@ -234,11 +258,12 @@ class _DshAppLiveState extends State<DshAppLive> {
     setState(() {
       _waiting = false;
       _ghostGone = false;
-      _session = DshAppSession(source: widget.source, title: widget.title, ticket: ticket, look: _look)
-        ..host = _host
-        ..shown = _onScreen
-        ..addListener(_onSession)
-        ..start();
+      _session =
+          DshAppSession(source: widget.source, title: widget.title, ticket: ticket, look: _look, html: widget.html)
+            ..host = _host
+            ..shown = _onScreen
+            ..addListener(_onSession)
+            ..start();
     });
   }
 
@@ -464,7 +489,7 @@ class _DshAppLiveState extends State<DshAppLive> {
             DshAppAction(
               icon: AppIcons.code,
               tooltip: l10n.viewAppSource,
-              onPressed: () => showDshAppSource(context, title: widget.title, source: widget.source),
+              onPressed: widget.onSource ?? () => showDshAppSource(context, title: widget.title, source: widget.source),
             ),
             if (session != null) ...[
               DshAppAction(

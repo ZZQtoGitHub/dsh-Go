@@ -24,6 +24,7 @@ import '../artifact_preview.dart';
 import '../dsh_ui/dsh_ui.dart';
 import '../dsh_ui/dsh_ui_app_block.dart';
 import 'code_block.dart';
+import 'html_block.dart';
 import 'markdown_blocks.dart';
 import 'markdown_image.dart';
 import 'markdown_math.dart';
@@ -533,13 +534,17 @@ class MarkdownBody extends StatefulWidget {
         closed: closed,
       );
     }
-    // A mini app (dsh-app): HTML run in a sandboxed WebView card. Plain ```html stays code.
+    // A mini app (dsh-app): HTML run in a sandboxed WebView card.
     if (language == 'dsh-app') {
       return DshUiAppBlock(
         source: code.replaceAll(_cursorSentinel, ''),
         streaming: !closed && (code.contains(_cursorSentinel) || _RevealStreaming.of(context)),
         closed: closed,
       );
+    }
+    // A web page (html): the page once written, or its code ([HtmlFenceBlock]).
+    if ((language?.toLowerCase() == 'html' || language?.toLowerCase() == 'htm') && htmlPreviewSupported) {
+      return HtmlFenceBlock(code: code.replaceAll(_cursorSentinel, ''), closed: closed);
     }
     // A display formula still streaming in ([normalizeMath]): its source,
     // muted, until the closing `$$` arrives and it can be drawn whole.

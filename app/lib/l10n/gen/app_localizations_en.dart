@@ -1129,6 +1129,9 @@ class L10nEn extends L10n {
   String get activityStepSuccess => 'Succeeded';
 
   @override
+  String get activityStepIncomplete => 'Incomplete';
+
+  @override
   String get activityStepNeedsPermission => 'Needs permission';
 
   @override
@@ -3694,6 +3697,31 @@ class L10nEn extends L10n {
   String get botsCreationConnectionChanged => 'The connection changed. Reopen this form to create on the current host.';
 
   @override
+  String get botsTeamModeOff => 'Team mode is off for this conversation';
+
+  @override
+  String get botsTeamModeHint =>
+      'With it on, the lead agent can bring in teammates to split the work, all sharing one task board.';
+
+  @override
+  String get botsTeamModeKept => 'Earlier teammates and tasks are still here.';
+
+  @override
+  String get botsTeamModeOn => 'Turn on team mode';
+
+  @override
+  String get botsTeamModeTurnOff => 'Turn off team mode';
+
+  @override
+  String get botsTeamModeOffDone => 'Team mode is off. Teammates and tasks are kept';
+
+  @override
+  String get botsTeamModeFailed => 'That didn’t switch. Try again';
+
+  @override
+  String get botsTeamModeUnsupported => 'This connection can\'t switch team mode yet';
+
+  @override
   String get brandXiaomi => 'Xiaomi / Redmi';
 
   @override
@@ -4140,6 +4168,10 @@ class L10nEn extends L10n {
 
   @override
   String get chatRegeneratedInNewChat => 'Regenerating reply';
+
+  @override
+  String get chatRegenerateQueueUnknown =>
+      'Couldn’t check the new chat for carried-over queued messages, so your prompt is back in the box to send when ready';
 
   @override
   String get chatOpenedInNewChatReattach => 'Sending saves a new version. Add attachments again.';
@@ -4832,6 +4864,27 @@ class L10nEn extends L10n {
   String get chatCommandCompactionCancelled => 'Compaction cancelled';
 
   @override
+  String get chatCommandCompactionRunning => 'Compacting context…';
+
+  @override
+  String get chatCommandCompactionCancelling => 'Cancelling compaction. Waiting for the host…';
+
+  @override
+  String get chatCommandCompactionUnconfirmed => 'Can’t confirm compaction status right now.';
+
+  @override
+  String get chatCommandCompactionPrevious => 'Last result unconfirmed. Check the chat first.';
+
+  @override
+  String get chatCommandCompactionCheck => 'Check status';
+
+  @override
+  String get chatCommandCompactionResume => 'Resume';
+
+  @override
+  String get chatCommandCompactionStorage => 'Couldn’t save the compaction request. Nothing was submitted.';
+
+  @override
   String get chatCommandCompactionBusy => 'Busy. Try compacting later.';
 
   @override
@@ -5109,6 +5162,9 @@ class L10nEn extends L10n {
   String get chatNoOutput => 'No output';
 
   @override
+  String get chatSearchIncomplete => 'Some folders couldn’t be read, so results may be incomplete';
+
+  @override
   String get chatToolDeclined => 'This tool call was declined';
 
   @override
@@ -5256,6 +5312,388 @@ class L10nEn extends L10n {
   @override
   String chatArtifactSemantics(String name, String description) {
     return '$name, $description';
+  }
+
+  @override
+  String get chatTimeline => 'Timeline';
+
+  @override
+  String chatTimelineSemantics(String title, String percent) {
+    return 'Timeline: $title, $percent done';
+  }
+
+  @override
+  String get chatTimelineTasks => 'Tasks';
+
+  @override
+  String get chatTimelineReports => 'Reports';
+
+  @override
+  String get chatTimelineEmpty => 'No task tree yet';
+
+  @override
+  String chatTimelineBlockedBy(String reason) {
+    return 'Blocked: $reason';
+  }
+
+  @override
+  String get chatTimelineUncertain => 'Still uncertain';
+
+  @override
+  String get chatTimelineForYou => 'For you to do';
+
+  @override
+  String get chatTimelineDone => 'Done';
+
+  @override
+  String get chatTimelineActive => 'In progress';
+
+  @override
+  String get chatTimelinePending => 'Not started';
+
+  @override
+  String get chatTimelineBlocked => 'Blocked';
+
+  @override
+  String chatTimelineReportMinutes(int minutes) {
+    return '$minutes min';
+  }
+
+  @override
+  String chatTimelineReportHours(int hours) {
+    String _temp0 = intl.Intl.pluralLogic(hours, locale: localeName, other: '$hours hours', one: '1 hour');
+    return '$_temp0';
+  }
+
+  @override
+  String get chatTimelineNow => 'Now';
+
+  @override
+  String chatTimelineUpdated(String when) {
+    return 'updated $when';
+  }
+
+  @override
+  String chatTimelineShare(String percent) {
+    return '$percent of its group';
+  }
+
+  @override
+  String chatTimelineTaskCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count tasks', one: '1 task');
+    return '$_temp0';
+  }
+
+  @override
+  String get chatTimelineAsk => 'For you';
+
+  @override
+  String get chatTimelinePaused => 'Paused';
+
+  @override
+  String get chatTimelinePause => 'Pause';
+
+  @override
+  String get chatTimelineResume => 'Resume';
+
+  @override
+  String get chatTimelinePausePlan => 'Pause the whole plan';
+
+  @override
+  String get chatTimelineResumePlan => 'Resume the whole plan';
+
+  @override
+  String get chatTimelinePauseHint => 'DSH stops at a safe point and keeps the progress made';
+
+  @override
+  String get chatTimelineResumeHint => 'DSH picks up where it stopped';
+
+  @override
+  String get chatTimelineDiscuss => 'Note';
+
+  @override
+  String get chatTimelineDiscussHint => 'Saved on the timeline; DSH reads and replies at a safe point';
+
+  @override
+  String get chatTimelinePriority => 'Priority';
+
+  @override
+  String get chatTimelinePriorityNone => 'None';
+
+  @override
+  String get chatTimelineActions => 'More actions';
+
+  @override
+  String chatTimelineAbout(String title) {
+    return 'About “$title”';
+  }
+
+  @override
+  String get chatTimelineNoteHint => 'What should DSH know…';
+
+  @override
+  String get chatTimelineNoteSend => 'Send';
+
+  @override
+  String get chatTimelineYou => 'You';
+
+  @override
+  String get chatTimelineAsked => 'DSH will act on it at a safe point';
+
+  @override
+  String get chatTimelineNoted => 'Note sent to DSH';
+
+  @override
+  String get chatTimelineSavedOnly => 'Saved on the timeline, but DSH wasn’t told. You can tell it again later';
+
+  @override
+  String get chatTimelineUnavailable => 'This host can’t change the timeline from the phone';
+
+  @override
+  String get chatTimelineEditFailed => 'That didn’t go through. Try again';
+
+  @override
+  String get chatTimelineReceiptWaiting => 'Waiting for DSH';
+
+  @override
+  String get chatTimelineReceiptSending => 'Sending';
+
+  @override
+  String get chatTimelineReceiptUnknown => 'May not have arrived';
+
+  @override
+  String get chatTimelineOutcomeApplied => 'Done';
+
+  @override
+  String get chatTimelineOutcomeCompleted => 'Completed';
+
+  @override
+  String get chatTimelineOutcomeAnswered => 'Answered';
+
+  @override
+  String get chatTimelineOutcomeUnavailable => 'Couldn’t be done';
+
+  @override
+  String get chatTimelineOutcomeSuperseded => 'Replaced by a newer request';
+
+  @override
+  String get chatTimelineMsgControls => 'Work controls';
+
+  @override
+  String get chatTimelineMsgNotes => 'Discussion';
+
+  @override
+  String get chatTimelineMsgTask => 'Task';
+
+  @override
+  String get chatTimelineMsgPlan => 'Plan';
+
+  @override
+  String get chatTimelineMsgLatest => 'Latest update';
+
+  @override
+  String get chatTimelineMsgDetails => 'Details';
+
+  @override
+  String get chatTimelineMsgReference => 'Reply reference';
+
+  @override
+  String get chatTimelineMsgPause =>
+      'At a safe checkpoint, pause active and pending tasks in this scope and record why. Keep saved progress and existing blockers. Continue other requested work if any, or finish the turn.';
+
+  @override
+  String get chatTimelineMsgResume =>
+      'Continue the selected work, preserving progress. Check blocked dependencies and activate an eligible leaf before working.';
+
+  @override
+  String get chatTimelineMsgControlReply =>
+      'Record any task state changes. Use the reply reference with timeline_reply to report the outcome or blocker.';
+
+  @override
+  String get chatTimelineMsgNoteRequest =>
+      'At a safe checkpoint, address the user’s message. Save the outcome with timeline_reply using the reply reference, then continue ongoing work.';
+
+  @override
+  String get chatTimelineMsgUserNote => 'User message';
+
+  @override
+  String get chatTimelineChronicle => 'Chronicle';
+
+  @override
+  String get chatTimelineChronicleAll => 'All';
+
+  @override
+  String get chatTimelineChronicleReports => 'Reports';
+
+  @override
+  String get chatTimelineChronicleMilestones => 'Task updates';
+
+  @override
+  String get chatTimelineChronicleDiscussions => 'Discussions';
+
+  @override
+  String get chatTimelineChronicleEmpty => 'Nothing here yet';
+
+  @override
+  String chatTimelineCalls(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count calls', one: '1 call');
+    return '$_temp0';
+  }
+
+  @override
+  String chatTimelineMoved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count tasks moved', one: '1 task moved');
+    return '$_temp0';
+  }
+
+  @override
+  String chatTimelineHiatus(String span) {
+    return 'Idle $span';
+  }
+
+  @override
+  String chatTimelineShowMore(int count) {
+    return '$count more';
+  }
+
+  @override
+  String get chatTimelineShowLess => 'Show less';
+
+  @override
+  String get chatTimelineReadMore => 'Read all';
+
+  @override
+  String get chatTimelineChildReports => 'Child reports';
+
+  @override
+  String chatTimelineInspectRollup(String levels) {
+    return 'Child reports ($levels)';
+  }
+
+  @override
+  String get chatTimelineAwaitingReply => 'Waiting for DSH';
+
+  @override
+  String get chatTimelineOpenDetails => 'Details';
+
+  @override
+  String get chatTimelineHistory => 'History';
+
+  @override
+  String get chatTimelineRelatedReports => 'Related reports';
+
+  @override
+  String get chatTimelineSubtasks => 'Subtasks';
+
+  @override
+  String get chatTimelineDescription => 'Description';
+
+  @override
+  String get chatTimelineDetailsText => 'Details';
+
+  @override
+  String get chatTimelineLatestNote => 'Latest note';
+
+  @override
+  String get chatTimelineUnits => 'Done';
+
+  @override
+  String get chatTimelineWeight => 'Weight';
+
+  @override
+  String get chatTimelineMode => 'Order';
+
+  @override
+  String get chatTimelineSerial => 'One by one';
+
+  @override
+  String get chatTimelineParallel => 'In parallel';
+
+  @override
+  String get chatTimelineCreated => 'Created';
+
+  @override
+  String get chatTimelineLastUpdate => 'Updated';
+
+  @override
+  String get chatTimelineActiveWindow => 'Active';
+
+  @override
+  String get chatTimelineCoverage => 'Covers';
+
+  @override
+  String get chatTimelineWorked => 'Worked';
+
+  @override
+  String chatTimelineWorkedFor(String span) {
+    return 'worked $span';
+  }
+
+  @override
+  String get chatTimelineToolCalls => 'Tool calls';
+
+  @override
+  String get chatTimelineCadence => 'Cadence';
+
+  @override
+  String get chatTimelineProgressLines => 'Progress';
+
+  @override
+  String get chatTimelineWindowTasks => 'Tasks moved in this period';
+
+  @override
+  String chatTimelineAllNotes(int count) {
+    return 'All $count discussions';
+  }
+
+  @override
+  String chatTimelineReportError(String error) {
+    return 'The latest report failed: $error';
+  }
+
+  @override
+  String get chatTimelineGone => 'This is no longer in the Timeline';
+
+  @override
+  String chatTimelineRenamed(String title) {
+    return 'Then called “$title”';
+  }
+
+  @override
+  String get chatTimelineMsgReport => 'Report';
+
+  @override
+  String get chatTimelineMsgProgress => 'Progress';
+
+  @override
+  String get chatTimelineMsgUncertain => 'Open questions';
+
+  @override
+  String get chatTimelineMsgUserActions => 'Things you can do';
+
+  @override
+  String chatTimelineSpanDays(int days, int hours) {
+    return '${days}d ${hours}h';
+  }
+
+  @override
+  String chatTimelineSpanDaysOnly(int days) {
+    String _temp0 = intl.Intl.pluralLogic(days, locale: localeName, other: '$days days', one: '1 day');
+    return '$_temp0';
+  }
+
+  @override
+  String get chatRetrying => 'Retrying…';
+
+  @override
+  String get chatContinuing => 'Continuing…';
+
+  @override
+  String get chatHtmlPage => 'Web page';
+
+  @override
+  String chatHtmlFixMessage(String title, String errors) {
+    return 'The page “$title” hit errors:\n$errors\nPlease fix them and give the complete HTML again.';
   }
 
   @override
@@ -16426,12 +16864,25 @@ class L10nEn extends L10n {
   String get phoneInterruptionRebuild => 'Rebuild record';
 
   @override
+  String get phoneInterruptionNoticeTitle => 'Last phone task was cut off';
+
+  @override
+  String get phoneInterruptionUnknownAction => 'Action not recorded';
+
+  @override
   String phoneInterruptionHint(int count) {
-    return '$count tasks were interrupted or failed to save completion—actions may already have taken effect. Check first.\n\nAcknowledging only confirms you saw this; it neither resumes actions nor proves background resources were freed.';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count tasks hadn’t finished when the app closed (the latest is shown above), so their actions may already have happened. Check the apps they were using.',
+      one: 'This task hadn’t finished when the app closed, so its action may already have happened. Check the app it was using.',
+    );
+    return '$_temp0\nPhone control still works. Clearing this record doesn’t redo anything.';
   }
 
   @override
-  String get phoneInterruptionAcknowledge => 'I checked the interruption notice';
+  String get phoneInterruptionAcknowledge => 'Checked, keep using';
 
   @override
   String get phoneInterruptionRetry => 'Retry saving or reading';
@@ -18959,6 +19410,90 @@ class L10nEn extends L10n {
   String get pluginsWorkshopInstallFailed => 'Couldn’t install from Workshop';
 
   @override
+  String get connectorsTitle => 'Connectors & MCP';
+
+  @override
+  String get connectorsEntrySubtitle => 'Connector accounts and the Host\'s MCP servers';
+
+  @override
+  String get connectorsHint =>
+      'Accounts official connectors sign in to, and the MCP servers the host runs. Connectors are switched on in DSH Official plugins.';
+
+  @override
+  String get connectorsAccounts => 'Accounts';
+
+  @override
+  String get connectorsServers => 'MCP servers';
+
+  @override
+  String get connectorsEmpty => 'No connectors or MCP servers yet';
+
+  @override
+  String get connectorsEmptyHint =>
+      'Switch on an official connector such as Feishu, DingTalk or Notion in plugins, or add an MCP server in the host’s config';
+
+  @override
+  String get connectorsFailed => 'That didn’t work. Try again';
+
+  @override
+  String get connectorsActions => 'More actions';
+
+  @override
+  String get connectorsProbe => 'Test connection';
+
+  @override
+  String get connectorsRestart => 'Restart';
+
+  @override
+  String get connectorsStateConnected => 'Connected';
+
+  @override
+  String get connectorsStateConnecting => 'Connecting';
+
+  @override
+  String get connectorsStateAuthorize => 'Needs authorization';
+
+  @override
+  String get connectorsStateFailed => 'Error';
+
+  @override
+  String get connectorsStateStopped => 'Stopped';
+
+  @override
+  String get connectorsRemoved => 'Removed from config; cleanup not finished';
+
+  @override
+  String connectorsProbeOk(int ms) {
+    return 'Reached in $ms ms';
+  }
+
+  @override
+  String get connectorsProbeFailed => 'Couldn’t reach it';
+
+  @override
+  String connectorsTools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count tools', one: '1 tool');
+    return '$_temp0';
+  }
+
+  @override
+  String get connectorsToolsTruncated => 'Too many tools; only some are listed';
+
+  @override
+  String connectorsStateTools(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Connected · $count tools',
+      one: 'Connected · 1 tool',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get connectorsStateCredentials => 'Missing credentials';
+
+  @override
   String get plugslotsSurfaceComposerTools => 'Plus panel tools';
 
   @override
@@ -21312,6 +21847,319 @@ class L10nEn extends L10n {
   String get searchKwRemoteCompactHistory => 'compact slim lite history tools transfer bandwidth remote';
 
   @override
+  String get devicesTitle => 'Signed-in devices';
+
+  @override
+  String get devicesHint => 'Phones, computers and browsers signed in to this host. Sign out any you don’t recognize.';
+
+  @override
+  String get devicesEntryHint => 'See which devices are connected to this host';
+
+  @override
+  String get devicesLoadFailed => 'Couldn’t load the device list';
+
+  @override
+  String get devicesUnavailable => 'This host doesn’t provide a device list';
+
+  @override
+  String get devicesThisDevice => 'This device';
+
+  @override
+  String get devicesOnline => 'Online';
+
+  @override
+  String devicesLastSignIn(String when) {
+    return 'Signed in $when';
+  }
+
+  @override
+  String get devicesInsecure => 'Not encrypted';
+
+  @override
+  String get devicesKindPhone => 'Phone';
+
+  @override
+  String get devicesKindDesktop => 'Desktop app';
+
+  @override
+  String get devicesKindBrowser => 'Browser';
+
+  @override
+  String get devicesKindOther => 'Other device';
+
+  @override
+  String get devicesSignOut => 'Sign out';
+
+  @override
+  String devicesSignOutTitle(String name) {
+    return 'Sign out “$name”?';
+  }
+
+  @override
+  String get devicesSignOutBody => 'It will have to sign in again to connect to this host.';
+
+  @override
+  String devicesSignedOut(String name) {
+    return '“$name” has been signed out';
+  }
+
+  @override
+  String devicesSignOutUnconfirmed(String name) {
+    return 'Couldn’t confirm “$name” is fully signed out. Some sign-ins may already be revoked; check again shortly.';
+  }
+
+  @override
+  String get devicesSignOutNotFound => 'That device couldn’t be found. It may have signed out already.';
+
+  @override
+  String get devicesSignOutInProgress => 'Signing out. Check again in a moment.';
+
+  @override
+  String get devicesSignOutUnsupported => 'This device’s sign-in can’t be revoked remotely';
+
+  @override
+  String get devicesSignOutFailed => 'Couldn’t sign out. Try again.';
+
+  @override
+  String get dsImportTitle => 'Import DeepSeek chats';
+
+  @override
+  String dsImportHint(int max) {
+    return 'Your DeepSeek chat history comes into this workspace, one session per chat, up to $max at a time.';
+  }
+
+  @override
+  String get dsImportUnavailable => 'This host can’t import DeepSeek chats';
+
+  @override
+  String get dsImportFromAccount => 'From the host’s DeepSeek account';
+
+  @override
+  String get dsImportFromAccountHint =>
+      'The host asks DeepSeek for an export, then downloads and imports it. This can take a few minutes.';
+
+  @override
+  String get dsImportFromArchive => 'Choose an export ZIP';
+
+  @override
+  String get dsImportFromArchiveHint => 'The file from “Export all chats” in DeepSeek’s settings';
+
+  @override
+  String get dsImportStarting => 'Starting…';
+
+  @override
+  String get dsImportExporting => 'DeepSeek is preparing the export…';
+
+  @override
+  String dsImportDownloading(String received, String total) {
+    return 'Downloading the export $received / $total MB';
+  }
+
+  @override
+  String dsImportProgress(int done, int total) {
+    return 'Importing $done / $total';
+  }
+
+  @override
+  String get dsImportKeepsWritten => 'If you cancel or the connection drops, chats already imported are kept';
+
+  @override
+  String dsImportDone(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count chats', one: '1 chat');
+    return 'Imported $_temp0';
+  }
+
+  @override
+  String dsImportSkipped(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count chats couldn’t be imported',
+      one: '1 chat couldn’t be imported',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dsImportOmitted(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more chats are over the limit and weren’t imported',
+      one: '1 more chat is over the limit and wasn’t imported',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get dsImportOpen => 'Open the first one';
+
+  @override
+  String get dsImportCancelled => 'Cancelled. Chats already imported are kept.';
+
+  @override
+  String get dsImportInterrupted => 'The connection dropped. Chats already imported are kept; you can import again.';
+
+  @override
+  String get dsImportFailed => 'Import failed. Try again.';
+
+  @override
+  String get dsImportBusy => 'Another import is running on the host. Try again later.';
+
+  @override
+  String get dsImportSignedOut => 'The host isn’t signed in to DeepSeek, or the account has no chats';
+
+  @override
+  String get dsImportExportTimeout => 'DeepSeek took too long to export. Try again later.';
+
+  @override
+  String get dsImportExportFailed => 'Couldn’t get the export from DeepSeek. Try again later.';
+
+  @override
+  String get dsImportTooLarge => 'The file is larger than the host allows';
+
+  @override
+  String get dsImportNotExport => 'This isn’t a DeepSeek export ZIP, or it’s damaged';
+
+  @override
+  String get dsImportEmpty => 'The export has no chats';
+
+  @override
+  String get dsImportNoWorkspace => 'This workspace no longer exists';
+
+  @override
+  String get dsImportPhaseExport => 'Export';
+
+  @override
+  String get dsImportPhaseDownload => 'Download';
+
+  @override
+  String get dsImportPhaseWrite => 'Write';
+
+  @override
+  String get dsImportWriting => 'Writing sessions';
+
+  @override
+  String get devicesSignOutShort => 'Sign out';
+
+  @override
+  String get execHostTitle => 'Runs on';
+
+  @override
+  String get execHostLocal => 'This host';
+
+  @override
+  String get execHostLocalHint => 'Commands and files stay on the machine DSH runs on';
+
+  @override
+  String get execHostHint =>
+      'Where this session’s commands and file reads and writes happen. Other computers connect over SSH: pick one, then a folder.';
+
+  @override
+  String get execHostPickFolder => 'Pick a folder';
+
+  @override
+  String get execHostFailed => 'That didn’t change. Try again';
+
+  @override
+  String get execHostListFailed => 'Couldn’t read this computer’s folders';
+
+  @override
+  String get execHostNoFolders => 'No folders in here';
+
+  @override
+  String get execHostTruncated => 'Too many folders; only some are listed';
+
+  @override
+  String execHostRunHere(String folder) {
+    return 'Run in “$folder”';
+  }
+
+  @override
+  String get execHostRunHereEmpty => 'Run here';
+
+  @override
+  String get execHostLocalPhone => 'This phone';
+
+  @override
+  String get execHostLocalPhoneHint => 'Commands and files stay on this phone';
+
+  @override
+  String get execHostEmptyTitle => 'No computers to run on yet';
+
+  @override
+  String get execHostEmptyRemote => 'Add a Host to ~/.ssh/config on the computer DSH runs on, and it shows up here.';
+
+  @override
+  String get execHostEmptyLocal =>
+      'Computers you add under Remote show up here. Pick one and commands run there while the conversation stays on your phone.';
+
+  @override
+  String get execHostAdd => 'Add a computer';
+
+  @override
+  String execHostConnecting(String host) {
+    return 'Connecting to $host…';
+  }
+
+  @override
+  String get execHostPreparing =>
+      'The first connection sets up a place to run on this computer. It can take half a minute';
+
+  @override
+  String get execHostHome => 'Home';
+
+  @override
+  String get execHostEnterPath => 'Enter a path';
+
+  @override
+  String get execHostPathHint => 'Full path';
+
+  @override
+  String execHostHiddenCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count more hidden folders',
+      one: '1 more hidden folder',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get execHostShowHidden => 'Show';
+
+  @override
+  String get execHostErrNoFolder => 'That folder isn’t on this computer';
+
+  @override
+  String get execHostErrUnknownHost => 'This computer is no longer on the list';
+
+  @override
+  String get execHostErrRefused => 'This session can’t change where it runs right now';
+
+  @override
+  String get execHostErrHostKey => 'This computer’s host key doesn’t match the one on record, so it wasn’t connected';
+
+  @override
+  String get execHostErrAuth => 'Sign-in was refused. Check the user name and key';
+
+  @override
+  String get execHostErrNoHost => 'Couldn’t find this computer. Check the address';
+
+  @override
+  String get execHostErrConnRefused => 'This computer refused the connection. Make sure SSH is on';
+
+  @override
+  String get execHostErrNetwork => 'Couldn’t reach this computer. Check the network';
+
+  @override
+  String get execHostErrPrepare => 'Couldn’t set up a place to run on this computer';
+
+  @override
+  String get execHostErrUnavailable => 'Couldn’t reach this computer';
+
+  @override
   String get remotePairEntry => 'Pair a computer by scanning';
 
   @override
@@ -22181,6 +23029,11 @@ class L10nEn extends L10n {
   @override
   String get backupUnknown =>
       'Restore outcome unknown (won’t auto-retry). Reconnect to the target host to check, or verify there directly.';
+
+  @override
+  String backupPartial(String id) {
+    return 'The host created a chat (ID: $id), but its history may be incomplete. Check it before importing again.';
+  }
 
   @override
   String backupFailed(String code) {
@@ -23448,6 +24301,104 @@ class L10nEn extends L10n {
   String shellQuickPanelHint(String path) {
     return 'Change these in $path';
   }
+
+  @override
+  String get autoResumeTitle => 'After the restart';
+
+  @override
+  String autoResumeWaiting(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'The host restarted with $count sessions mid-task',
+      one: 'The host restarted with 1 session mid-task',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autoResumeWaitingBody => 'Pick them up and DSH carries on where it stopped';
+
+  @override
+  String autoResumeMoving(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Bringing $count sessions back',
+      one: 'Bringing 1 session back',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get autoResumeMovingBody => 'You’ll see here when they’re back';
+
+  @override
+  String get autoResumeSettled => 'Recovery after the restart is done';
+
+  @override
+  String autoResumeSettledBody(int resumed, int failed) {
+    return '$resumed picked up, $failed couldn’t be recovered';
+  }
+
+  @override
+  String get autoResumeAll => 'Resume all';
+
+  @override
+  String get autoResumeDetails => 'Details';
+
+  @override
+  String get autoResumeClear => 'Got it';
+
+  @override
+  String get autoResumeFailed => 'That didn’t go through. Try again';
+
+  @override
+  String get autoResumeNothing => 'Nothing to recover right now';
+
+  @override
+  String autoResumeSheetHint(int limit) {
+    return 'These sessions were mid-task when the host restarted. Choose which to pick up, up to $limit at a time; the rest are let go.';
+  }
+
+  @override
+  String get autoResumeSheetSettled => 'How each session came back after the restart.';
+
+  @override
+  String get autoResumeGroupWaiting => 'Waiting for you';
+
+  @override
+  String get autoResumeGroupNow => 'This time';
+
+  @override
+  String get autoResumeGroupEarlier => 'Earlier';
+
+  @override
+  String get autoResumeLetGo => 'Let them go';
+
+  @override
+  String autoResumeChosen(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: 'Resume $count', one: 'Resume 1');
+    return '$_temp0';
+  }
+
+  @override
+  String get autoResumeQueued => 'Queued';
+
+  @override
+  String get autoResumeResuming => 'Resuming';
+
+  @override
+  String get autoResumeResumed => 'Picked up';
+
+  @override
+  String get autoResumeUnflushed => 'Back, though its last output may not have been saved';
+
+  @override
+  String get autoResumeFailedItem => 'Couldn’t be recovered';
+
+  @override
+  String get autoResumeUntitled => 'Untitled session';
 
   @override
   String get slimTitle => 'Simple mode';
@@ -32660,6 +33611,27 @@ class L10nEn extends L10n {
 
   @override
   String get voiceModeEngineHint => 'Recognizes speech with the engine’s voice model';
+
+  @override
+  String get voiceRemoteHint =>
+      'Send recordings to the current remote host for recognition by its model or cloud service';
+
+  @override
+  String get voiceRemoteNotReady =>
+      'Speech recognition isn’t ready on this host. Check voice settings or choose another method.';
+
+  @override
+  String get voiceRemoteUnavailable => 'Speech recognition isn’t supported or enabled on this host';
+
+  @override
+  String get voiceRemoteFooter =>
+      'Downloading a model or changing the host’s default service won’t change the recognition method above.';
+
+  @override
+  String get voiceRemoteCloud => 'Cloud service';
+
+  @override
+  String get voiceRemoteUse => 'Set default';
 
   @override
   String get voiceFallbackStarted => 'Switched to the voice model. Please speak again.';

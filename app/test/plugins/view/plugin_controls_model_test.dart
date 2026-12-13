@@ -239,6 +239,11 @@ void main() {
     expect(evaluateDshUiFormula('data.a + data.b * data.rows[0]', data), 11);
     expect(evaluateDshUiFormula('data.b-data.a', data), 1);
     expect(evaluateDshUiFormula('clamp(abs(-8), 0, max(2, 5))', data), 5);
+    for (final live in [false, true]) {
+      final zero = evaluateDshUiFormula('clamp(1, 0, -0)', data, live: live);
+      expect(zero, 0, reason: 'live: $live');
+      expect(zero!.isNegative, isFalse, reason: 'live: $live');
+    }
     expect(evaluateDshUiFormula('-5 % 3', data), 1);
     for (final invalid in [
       '1/0',

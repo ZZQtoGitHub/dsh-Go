@@ -75,12 +75,21 @@ bool get dshAppWebViewSupported => debugDshAppWebView ?? WebViewPlatform.instanc
 bool? debugDshAppWebView;
 
 class DshAppSession extends ChangeNotifier {
-  DshAppSession({required this.source, required this.title, required this.ticket, required DshAppLook look})
-    : origin = dshAppOrigin(source),
-      _look = look; // ignore: prefer_initializing_formals
+  DshAppSession({
+    required this.source,
+    required this.title,
+    required this.ticket,
+    required DshAppLook look,
+    this.html = false,
+  }) : origin = dshAppOrigin(source),
+       _look = look; // ignore: prefer_initializing_formals
 
   final String source;
   final String title;
+
+  /// A plain ```html block rather than a ```dsh-app: asking for a fix asks
+  /// for the whole HTML again.
+  final bool html;
   final Uri origin;
   final DshAppTicket ticket;
 
@@ -351,7 +360,8 @@ class DshAppSession extends ChangeNotifier {
     notifyListeners();
     var ok = false;
     try {
-      ok = await send(appL10n.viewAppFixMessage(title, _errors.map((e) => '- $e').join('\n')));
+      final errors = _errors.map((e) => '- $e').join('\n');
+      ok = await send(html ? appL10n.chatHtmlFixMessage(title, errors) : appL10n.viewAppFixMessage(title, errors));
     } catch (_) {
       ok = false;
     }

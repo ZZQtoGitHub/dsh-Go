@@ -22,6 +22,7 @@ import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui_model.dart' show dshAppSummaryOf, 
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui_reply.dart';
 import 'package:dsh_app/ui/chat/dsh_ui/dsh_ui_scope.dart';
 import 'package:dsh_app/ui/chat/render/code_block.dart';
+import 'package:dsh_app/ui/chat/render/html_block.dart';
 import 'package:dsh_app/ui/chat/render/markdown_body.dart';
 import 'package:dsh_app/state/chat_state.dart' show ChatState, chatProvider;
 import 'package:dsh_app/ui/plugins/islands/island_platform.dart';
@@ -434,7 +435,7 @@ void main() {
   });
 
   group('cards', () {
-    testWidgets('Markdown: dsh-app runs as an app, html stays code', (tester) async {
+    testWidgets('Markdown: dsh-app runs as an app; without a WebView html stays plain code', (tester) async {
       debugDshAppWebView = false;
       await tester.pumpWidget(
         page(const MarkdownBody(text: '前言\n\n```dsh-app\n<title>计时器</title>\n<p>hi</p>\n```\n', selectable: false)),
@@ -446,6 +447,21 @@ void main() {
       await tester.pump();
       expect(find.byType(DshUiAppBlock), findsNothing);
       expect(find.byType(CodeBlock), findsOneWidget);
+      expect(find.text('预览'), findsNothing);
+    });
+
+    testWidgets('html: a fragment is code with 预览, and only once written', (tester) async {
+      debugDshAppWebView = true;
+      await tester.pumpWidget(page(const HtmlFenceBlock(code: '<button>好</button>', closed: false)));
+      await tester.pump();
+      expect(find.byType(CodeBlock), findsOneWidget);
+      expect(find.text('预览'), findsNothing);
+      await tester.pumpWidget(page(const HtmlFenceBlock(code: '<button>好</button>', closed: true)));
+      await tester.pump();
+      expect(find.byType(CodeBlock), findsOneWidget);
+      expect(find.text('预览'), findsOneWidget);
+      expect(isHtmlPage('<button>好</button>'), isFalse);
+      expect(isHtmlPage(snake), isTrue);
     });
 
     testWidgets('streaming: the name, lines written, a skeleton, no code', (tester) async {
@@ -563,6 +579,85 @@ void main() {
         await settle(tester);
         expect(app.html, hasLength(2));
         expect(find.text('2 个错误'), findsNothing);
+      });
+
+      testWidgets('html: a whole page runs once written; code and back drop and remake the WebView', (tester) async {
+        usePhoneView(tester);
+        await tester.pumpWidget(page(scoped(HtmlFenceBlock(code: snake, closed: false))));
+        await tester.pump();
+        expect(find.byType(CodeBlock), findsOneWidget);
+        expect(web.apps, isEmpty);
+
+        // Written in full: the page takes the code's place and runs.
+        await tester.pumpWidget(page(scoped(const HtmlFenceBlock(code: snake, closed: true))));
+        await settle(tester);
+        expect(find.byType(CodeBlock), findsNothing);
+        expect(find.text('贪吃蛇'), findsOneWidget);
+        expect(web.apps, hasLength(1));
+        expect(find.byKey(fakeWebViewKey), findsOneWidget);
+
+        // 源码 shows the code in place, and the WebView is gone at once.
+        await tester.tap(find.byTooltip('源码'));
+        await tester.pump();
+        expect(find.byKey(fakeWebViewKey), findsNothing);
+        await settle(tester);
+        expect(find.byType(CodeBlock), findsOneWidget);
+        await tester.tap(find.text('预览'));
+        await settle(tester);
+        expect(find.byType(CodeBlock), findsNothing);
+        expect(web.apps, hasLength(2));
+      });
+
+      testWidgets('a card the list is dragged past waits; it starts once the list settles', (tester) async {
+        usePhoneView(tester);
+        await tester.pumpWidget(
+          page(
+            scoped(
+              const Column(
+                children: [
+                  SizedBox(height: 2400),
+                  DshUiAppBlock(source: snake),
+                  SizedBox(height: 1200),
+                ],
+              ),
+            ),
+          ),
+        );
+        await settle(tester);
+        expect(web.apps, isEmpty);
+
+        // A finger still on the list brings the card into view: nothing starts.
+        final gesture = await tester.startGesture(const Offset(200, 600));
+        for (var i = 0; i < 12; i++) {
+          await gesture.moveBy(const Offset(0, -150));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(tester.getTopLeft(find.byType(DshUiAppBlock)).dy, lessThan(844));
+        expect(web.apps, isEmpty);
+
+        // Let go and come to rest: now it runs.
+        await gesture.up();
+        await tester.pumpAndSettle(const Duration(milliseconds: 16));
+        await tester.pump();
+        expect(web.apps, hasLength(1));
+      });
+
+      testWidgets('html: asking AI to fix asks for the whole HTML', (tester) async {
+        usePhoneView(tester);
+        final sent = <String>[];
+        await tester.pumpWidget(page(scoped(const HtmlFenceBlock(code: snake, closed: true), sent: sent)));
+        await settle(tester);
+        web.apps.single
+          ..say('p', 1)
+          ..say('e', 'boom');
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.tap(find.text('1 个错误'));
+        await settle(tester);
+        await tester.tap(find.text('让 AI 修复'));
+        await settle(tester);
+        expect(sent.single, contains('网页「贪吃蛇」'));
+        expect(sent.single, contains('完整的 HTML'));
+        expect(sent.single, isNot(contains('dsh-app')));
       });
 
       testWidgets('no fix while the reply can’t be answered', (tester) async {

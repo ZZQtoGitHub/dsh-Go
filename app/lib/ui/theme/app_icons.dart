@@ -351,6 +351,8 @@ abstract final class AppIcons {
   static const subagents = DshGlyphs.treeStructure;
   static const workflow = DshGlyphs.flowArrow;
   static const todo = DshGlyphs.listChecks;
+  /// DSH 0.3 时间线: the agent's task tree for a long task (dock bar, sheet).
+  static const timeline = DshGlyphs.treeStructure;
   static const goal = DshGlyphs.flag;
 
   /// 创意工坊: the place itself, and reporting an item there (ui/workshop).
