@@ -13,6 +13,7 @@ import '../link_status.dart';
 import 'remote_shell.dart';
 import 'socks5_socket.dart';
 import 'ssh_host_config.dart';
+import 'windows_shell.dart';
 
 /// A byte pipe to `host:port` on the remote side of the SSH connection.
 abstract class TunnelChannel {
@@ -136,11 +137,14 @@ abstract interface class SshExecChannel {
 }
 
 /// dartssh2-backed transport.
-class DartSshTransport implements SshTransport, RemoteBootstrapShell, SshExecTransport {
+class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlatformShell, SshExecTransport {
   /// Takes ownership of an authenticated client, including closing it.
   DartSshTransport.fromClient(this._client);
 
   final SSHClient _client;
+
+  @override
+  bool get windowsHost => isWindowsSshServer(_client.remoteVersion);
 
   static Future<SshTransport> connect(SshConnectParams params, HostKeyCheck verifyHostKey) async {
     var cancelled = false;
@@ -418,7 +422,9 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, SshExecTra
         'printf ${shQuote('\n$marker stderr %s\n')} "\$_dsh_status" >&2; '
         r'exit "$_dsh_status"';
     // Keep any login-profile EXIT handler outside this script's trap.
-    final command = loginShell('(\ntrap ${shQuote(trap)} 0\n$script\n)');
+    final wrapped = '(\ntrap ${shQuote(trap)} 0\n$script\n)';
+    final windows = windowsHost;
+    final command = windows ? windowsGitBashCommand : loginShell(wrapped);
     final completed = Completer<RemoteExecResult>();
     SSHSession? session;
     StreamSubscription<Uint8List>? stdoutSubscription;
@@ -521,6 +527,7 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, SshExecTra
             finishIfReady();
           }, onError: fail),
         );
+        if (windows) _sendScript(opened, wrapped);
       }, onError: fail),
     );
     return completed.future;
@@ -528,9 +535,14 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, SshExecTra
 
   @override
   Future<RemoteExecResult> run(String script, {Duration timeout = const Duration(seconds: 30)}) async {
-    final SSHRunResult result;
     try {
-      result = await _client.runWithResult(loginShell(script)).timeout(timeout);
+      if (windowsHost) return await _runInGitBash(script).timeout(timeout);
+      final result = await _client.runWithResult(loginShell(script)).timeout(timeout);
+      return RemoteExecResult(
+        result.exitCode,
+        utf8.decode(result.stdout, allowMalformed: true),
+        utf8.decode(result.stderr, allowMalformed: true),
+      );
     } on TimeoutException {
       throw HostLinkError(
         HostLinkErrorKind.unreachable,
@@ -546,11 +558,24 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, SshExecTra
         retryable: true,
       );
     }
-    return RemoteExecResult(
-      result.exitCode,
-      utf8.decode(result.stdout, allowMalformed: true),
-      utf8.decode(result.stderr, allowMalformed: true),
-    );
+  }
+
+  Future<RemoteExecResult> _runInGitBash(String script) async {
+    final session = await _client.execute(windowsGitBashCommand);
+    _sendScript(session, script);
+    const decoder = Utf8Decoder(allowMalformed: true);
+    final output = await Future.wait([
+      decoder.bind(session.stdout).join(),
+      decoder.bind(session.stderr).join(),
+    ], eagerError: true);
+    await session.done;
+    return RemoteExecResult(session.exitCode, output[0], output[1]);
+  }
+
+  /// [windowsGitBashCommand] reads its script from stdin up to EOF.
+  static void _sendScript(SSHSession session, String script) {
+    session.stdin.add(windowsGitBashInput(script));
+    unawaited(session.stdin.close());
   }
 
   @override
