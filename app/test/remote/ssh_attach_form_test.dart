@@ -58,12 +58,9 @@ void main() {
     );
     await tester.ensureVisible(token);
     await tester.enterText(token, 'synthetic-token');
-    final compressionSwitch = find.descendant(
-      of: find.ancestor(of: find.text('SSH 压缩'), matching: find.byType(MergeSemantics)),
-      matching: find.byType(Switch),
-    );
-    await tester.ensureVisible(compressionSwitch);
-    await tester.tap(compressionSwitch);
+    final compression = find.byKey(const ValueKey('ssh-form-compression'));
+    await tester.ensureVisible(compression);
+    await tester.tap(compression);
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, '保存'));
     await tester.pumpAndSettle();
@@ -127,5 +124,36 @@ void main() {
     // Let the fake probe finish outside FakeAsync so no timers leak.
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('agents-only mode hides DSH fields, tests SSH without scripts, and saves', (tester) async {
+    final server = FakeSshServer();
+    server.remote.dshInstalled = false;
+    final config = sampleSsh.copyWith(dshMode: SshDshMode.attachOnly, remotePort: 4080);
+    final container = await pump(tester, config, server);
+    final modePill = find.text('仅 Agent');
+    await tester.ensureVisible(modePill);
+    await tester.pumpAndSettle();
+    await tester.tap(modePill);
+    await tester.pumpAndSettle();
+    expect(find.text('启动命令'), findsNothing);
+    expect(find.text('重启托管 DSH'), findsNothing);
+    expect(find.text('远端 DSH 端口'), findsNothing);
+    expect(find.text('DSH 登录令牌'), findsNothing);
+    expect(find.textContaining('npm i -g @deepseek-ai/dsh'), findsNothing);
+
+    await tester.tap(find.widgetWithText(FilledButton, '测试连接'));
+    await tester.pump();
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(server.connects, hasLength(1));
+    expect(server.last.scripts, isEmpty);
+    expect(server.last.tunnels, isEmpty);
+    expect(tester.widget<LinkProgressCard>(find.byType(LinkProgressCard)).status.phase, HostLinkPhase.connected);
+
+    await tester.tap(find.widgetWithText(FilledButton, '保存'));
+    await tester.pumpAndSettle();
+    final saved = container.read(hostsProvider).ssh.single;
+    expect(saved.dshMode, SshDshMode.none);
   });
 }

@@ -29,10 +29,13 @@ import '../common/brief_notice.dart';
 /// Add or edit an SSH host, with a "测试连接" that runs the real connect flow
 /// and shows each step.
 class SshHostFormPage extends ConsumerStatefulWidget {
-  const SshHostFormPage({super.key, this.existing, this.initialStatus});
+  const SshHostFormPage({super.key, this.existing, this.initialDshMode, this.initialStatus});
 
   /// Null to add a new host.
   final SshHostConfig? existing;
+
+  /// Default connection mode when adding a new host (ignored when [existing] is set).
+  final SshDshMode? initialDshMode;
 
   /// Pre-filled test progress (goldens).
   @visibleForTesting
@@ -59,7 +62,8 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
   late final _proxyPort = TextEditingController(text: '${widget.existing?.socks5?.port ?? Socks5Settings.defaultPort}');
   late final _proxyUser = TextEditingController(text: widget.existing?.socks5?.username ?? '');
   final _proxyPassword = TextEditingController();
-  late SshDshMode _dshMode = widget.existing?.dshMode ?? SshDshMode.managed;
+  late SshDshMode _dshMode = widget.existing?.dshMode ?? widget.initialDshMode ?? SshDshMode.managed;
+  late bool _joinHive = widget.existing?.joinHive ?? (widget.initialDshMode == SshDshMode.none);
   late bool _compression = widget.existing?.compression ?? true;
   late bool _socks5Enabled = widget.existing?.socks5 != null;
 
@@ -73,6 +77,32 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
   bool _obscure = true;
   bool _saving = false;
   bool _secretsLoaded = false;
+
+  /// Saved secrets loaded from secure storage; kept out of TextEditingControllers
+  /// so editing an existing host never exposes stored credentials in plaintext.
+  String? _savedPassword;
+  String? _savedPrivateKey;
+  String? _savedPassphrase;
+  String? _savedAttachToken;
+  String? _savedProxyPassword;
+  bool _clearSavedPrivateKey = false;
+  bool _clearSavedPassphrase = false;
+
+  bool get _hasSavedPassword => _savedPassword != null && _savedPassword!.isNotEmpty;
+  bool get _hasSavedPrivateKey => _savedPrivateKey != null && _savedPrivateKey!.isNotEmpty && !_clearSavedPrivateKey;
+  bool get _hasSavedPassphrase => _savedPassphrase != null && _savedPassphrase!.isNotEmpty && !_clearSavedPassphrase;
+  bool get _hasSavedAttachToken => _savedAttachToken != null && _savedAttachToken!.isNotEmpty;
+  bool get _hasSavedProxyPassword => _savedProxyPassword != null && _savedProxyPassword!.isNotEmpty;
+
+  String get _effectivePassword => _password.text.isNotEmpty ? _password.text : (_savedPassword ?? '');
+  String get _effectivePrivateKey =>
+      _privateKey.text.trim().isNotEmpty ? _privateKey.text.trim() : (_hasSavedPrivateKey ? _savedPrivateKey! : '');
+  String get _effectivePassphrase =>
+      _passphrase.text.isNotEmpty ? _passphrase.text : (_hasSavedPassphrase ? _savedPassphrase! : '');
+  String get _effectiveAttachToken =>
+      _attachToken.text.trim().isNotEmpty ? _attachToken.text.trim() : (_savedAttachToken ?? '');
+  String get _effectiveProxyPassword =>
+      _proxyPassword.text.isNotEmpty ? _proxyPassword.text : (_savedProxyPassword ?? '');
 
   /// A problem that isn't about one field (saving failed).
   String? _formError;
@@ -119,8 +149,11 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     'password': _password.text,
     'privateKey': _privateKey.text,
     'passphrase': _passphrase.text,
+    'clearPrivateKey': _clearSavedPrivateKey,
+    'clearPassphrase': _clearSavedPassphrase,
     'auth': _auth.name,
     'dshMode': _dshMode.name,
+    'joinHive': _joinHive,
     'remotePort': _remotePort.text,
     'attachToken': _attachToken.text,
     'compression': _compression,
@@ -152,55 +185,31 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
   }
 
   Future<void> _loadSecrets() async {
-    final clean = jsonDecode(_clean) as Map<String, dynamic>;
-    final controllers = [_password, _privateKey, _passphrase, _attachToken, _proxyPassword];
-    final initial = {for (final controller in controllers) controller: controller.text};
-    final edited = <TextEditingController>{};
-    void trackEdits() {
-      for (final controller in controllers) {
-        if (controller.text != initial[controller]) edited.add(controller);
-      }
-    }
-
-    for (final controller in controllers) {
-      controller.addListener(trackEdits);
-    }
     final SshSecrets secrets;
     try {
       secrets = await ref.read(hostsProvider.notifier).loadSecrets(_id, throwOnReadError: true);
     } catch (e) {
       if (mounted) setState(() => _formError = context.l10n.remoteErrReadKey('$e'));
       return;
-    } finally {
-      for (final controller in controllers) {
-        controller.removeListener(trackEdits);
-      }
     }
     if (!mounted) return;
     setState(() {
       _secretsLoaded = true;
-      // Text edits (including paste and an explicit clear) win over a late
-      // storage read. Selection-only changes still allow the initial load.
-      if (!edited.contains(_password)) _password.text = secrets.password ?? '';
-      if (!edited.contains(_privateKey)) _privateKey.text = secrets.privateKey ?? '';
-      if (!edited.contains(_passphrase)) _passphrase.text = secrets.passphrase ?? '';
-      if (!edited.contains(_attachToken)) _attachToken.text = secrets.attachToken ?? '';
-      if (!edited.contains(_proxyPassword)) _proxyPassword.text = secrets.socks5Password ?? '';
-      // Hydrate only the original secret values in the clean baseline. Other
-      // fields may have been edited while secure storage was being read.
-      _clean = jsonEncode({
-        ...clean,
-        'password': secrets.password ?? '',
-        'privateKey': secrets.privateKey ?? '',
-        'passphrase': secrets.passphrase ?? '',
-        'attachToken': secrets.attachToken ?? '',
-        'proxyPassword': secrets.socks5Password ?? '',
-      });
+      _savedPassword = (secrets.password?.isNotEmpty ?? false) ? secrets.password : null;
+      _savedPrivateKey = (secrets.privateKey?.trim().isNotEmpty ?? false) ? secrets.privateKey!.trim() : null;
+      _savedPassphrase = (secrets.passphrase?.isNotEmpty ?? false) ? secrets.passphrase : null;
+      _savedAttachToken = (secrets.attachToken?.trim().isNotEmpty ?? false) ? secrets.attachToken!.trim() : null;
+      _savedProxyPassword = (secrets.socks5Password?.isNotEmpty ?? false) ? secrets.socks5Password : null;
     });
   }
 
   @override
   void dispose() {
+    _savedPassword = null;
+    _savedPrivateKey = null;
+    _savedPassphrase = null;
+    _savedAttachToken = null;
+    _savedProxyPassword = null;
     unawaited(_testSub?.cancel());
     unawaited(_test?.close());
     for (final c in [
@@ -238,11 +247,11 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
       if (port == null || port <= 0 || port > 65535) _F.port: '1–65535',
       // Password auth allows an empty password: some servers run with
       // PermitEmptyPasswords. Don't block the form; let the server answer.
-      if (_auth == SshAuthMethod.privateKey && _privateKey.text.trim().isEmpty)
+      if (_auth == SshAuthMethod.privateKey && _effectivePrivateKey.isEmpty)
         _F.key: context.l10n.remoteSshKeyRequired,
       if (_dshMode == SshDshMode.attachOnly && (remotePort == null || remotePort < 1 || remotePort > 65535))
         _F.remotePort: '1–65535',
-      if (_dshMode == SshDshMode.attachOnly && _attachToken.text.trim().isEmpty)
+      if (_dshMode == SshDshMode.attachOnly && _effectiveAttachToken.isEmpty)
         _F.attachToken: context.l10n.remoteErrAttachSettings,
       if (_socks5Enabled && _proxyHost.text.trim().isEmpty)
         _F.proxyHost: context.l10n.remoteSocks5HostRequired,
@@ -280,6 +289,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
       dshMode: _dshMode,
       remotePort: remotePort ?? 3080,
       compression: _compression,
+      joinHive: _joinHive,
       launchCommand: _command.text.trim().isEmpty ? defaultDshLaunchCommand : _command.text.trim(),
       workingDirectory: _cwd.text.trim().isEmpty ? null : _cwd.text.trim(),
       hostKeyType: keyValid ? _keyType : null,
@@ -299,12 +309,35 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
     if (_errors.containsKey(field)) setState(() => _errors = {..._errors}..remove(field));
   }
 
+  void _editedSecret(_F? field, bool hasSaved) {
+    if ((field != null && _errors.containsKey(field)) || hasSaved) {
+      setState(() {
+        if (field != null) _errors = {..._errors}..remove(field);
+      });
+    }
+  }
+
+  void _clearPrivateKey() {
+    setState(() {
+      _clearSavedPrivateKey = true;
+      _privateKey.clear();
+      _errors = {..._errors}..remove(_F.key);
+    });
+  }
+
+  void _clearPassphrase() {
+    setState(() {
+      _clearSavedPassphrase = true;
+      _passphrase.clear();
+    });
+  }
+
   SshSecrets get _secrets => SshSecrets(
-    password: _password.text,
-    privateKey: _privateKey.text,
-    passphrase: _passphrase.text,
-    attachToken: _attachToken.text.trim(),
-    socks5Password: _socks5Enabled ? _proxyPassword.text : null,
+    password: _effectivePassword,
+    privateKey: _effectivePrivateKey,
+    passphrase: _effectivePassphrase,
+    attachToken: _effectiveAttachToken,
+    socks5Password: _socks5Enabled ? _effectiveProxyPassword : null,
   );
 
   Future<void> _runTest({bool restart = false}) async {
@@ -468,7 +501,12 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
   Future<void> _pasteKey() async {
     final text = await readClipboard();
     if (!mounted) return;
-    if (text != null && text.trim().isNotEmpty) setState(() => _privateKey.text = text.trim());
+    if (text != null && text.trim().isNotEmpty) {
+      setState(() {
+        _privateKey.text = text.trim();
+        _errors = {..._errors}..remove(_F.key);
+      });
+    }
   }
 
   /// A key file from the phone (Download, a file manager, a cloud drive), for
@@ -491,7 +529,10 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
       messenger?.showSnackBar(SnackBar(content: Text(l10n.remoteErrPublicKeyFile)));
       return;
     }
-    setState(() => _privateKey.text = text!.trim());
+    setState(() {
+      _privateKey.text = text!.trim();
+      _errors = {..._errors}..remove(_F.key);
+    });
     messenger?.showBriefNotice(l10n.remotePrivateKeyImported);
   }
 
@@ -621,6 +662,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                         key: _fieldKeys[_F.password],
                         error: _errors[_F.password],
                         label: l10n.remotePassword,
+                        helper: _hasSavedPassword && _password.text.isEmpty ? l10n.remotePasswordSavedKeep : null,
                         child: TextField(
                           controller: _password,
                           obscureText: _obscure,
@@ -629,7 +671,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                           enableSuggestions: false,
                           enableIMEPersonalizedLearning: false,
                           keyboardType: TextInputType.visiblePassword,
-                          onChanged: (_) => _edited(_F.password),
+                          onChanged: (_) => _editedSecret(_F.password, _hasSavedPassword),
                           decoration: InputDecoration(
                             error: _errors[_F.password] == null ? null : const SizedBox.shrink(),
                             suffixIcon: IconButton(
@@ -652,25 +694,71 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                             _SmallTextButton(label: l10n.commonPaste, onPressed: _pasteKey),
                           ],
                         ),
-                        child: TextField(
-                          controller: _privateKey,
-                          minLines: 3,
-                          maxLines: 6,
-                          autocorrect: false,
-                          enableSuggestions: false,
-                          enableIMEPersonalizedLearning: false,
-                          keyboardType: TextInputType.multiline,
-                          onChanged: (_) => _edited(_F.key),
-                          style: AppType.mono(size: 12, color: scheme.onSurface, height: 1.45),
-                          decoration: InputDecoration(
-                            hintText: '-----BEGIN OPENSSH PRIVATE KEY-----\n…',
-                            hintStyle: AppType.mono(size: 12, color: colors.textTertiary, height: 1.45),
-                            error: _errors[_F.key] == null ? null : const SizedBox.shrink(),
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (_hasSavedPrivateKey && _privateKey.text.trim().isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: DecoratedBox(
+                                  key: const ValueKey('ssh-saved-private-key-banner'),
+                                  decoration: BoxDecoration(
+                                    color: colors.success.withValues(
+                                      alpha: theme.brightness == Brightness.dark ? 0.14 : 0.08,
+                                    ),
+                                    borderRadius: AppShape.radiusSm,
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+                                    child: Row(
+                                      children: [
+                                        Icon(AppIcons.verified, size: 16, color: colors.success),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            l10n.remotePrivateKeySavedKeep,
+                                            style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurface),
+                                          ),
+                                        ),
+                                        _SmallTextButton(
+                                          key: const ValueKey('ssh-clear-private-key'),
+                                          label: l10n.commonClear,
+                                          onPressed: _clearPrivateKey,
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            TextField(
+                              controller: _privateKey,
+                              minLines: 3,
+                              maxLines: 6,
+                              autocorrect: false,
+                              enableSuggestions: false,
+                              enableIMEPersonalizedLearning: false,
+                              keyboardType: TextInputType.multiline,
+                              onChanged: (_) => _editedSecret(_F.key, _hasSavedPrivateKey),
+                              style: AppType.mono(size: 12, color: scheme.onSurface, height: 1.45),
+                              decoration: InputDecoration(
+                                hintText: '-----BEGIN OPENSSH PRIVATE KEY-----\n…',
+                                hintStyle: AppType.mono(size: 12, color: colors.textTertiary, height: 1.45),
+                                error: _errors[_F.key] == null ? null : const SizedBox.shrink(),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       FormFieldBlock(
                         label: l10n.remotePrivateKeyPassword,
+                        helper: _hasSavedPassphrase && _passphrase.text.isEmpty ? l10n.remotePassphraseSavedKeep : null,
+                        trailing: _hasSavedPassphrase && _passphrase.text.isEmpty
+                            ? _SmallTextButton(
+                                key: const ValueKey('ssh-clear-passphrase'),
+                                label: l10n.commonClear,
+                                onPressed: _clearPassphrase,
+                              )
+                            : null,
                         child: TextField(
                           controller: _passphrase,
                           obscureText: true,
@@ -678,6 +766,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                           autocorrect: false,
                           enableSuggestions: false,
                           enableIMEPersonalizedLearning: false,
+                          onChanged: (_) => _editedSecret(null, _hasSavedPassphrase),
                         ),
                       ),
                     ],
@@ -686,27 +775,34 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
               ],
             ),
             SettingsSection(
-              title: 'DSH',
-              footer: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(text: installHint.first),
-                    TextSpan(
-                      text: installCommand,
-                      style: AppType.monoLabel(color: scheme.onSurfaceVariant),
+              title: l10n.remoteSshConnectionMode,
+              footer: _dshMode == SshDshMode.none
+                  ? Text(l10n.remoteSshAgentHostFooter)
+                  : Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: installHint.first),
+                          TextSpan(
+                            text: installCommand,
+                            style: AppType.monoLabel(color: scheme.onSurfaceVariant),
+                          ),
+                          TextSpan(text: installHint.last),
+                        ],
+                      ),
                     ),
-                    TextSpan(text: installHint.last),
-                  ],
-                ),
-              ),
               children: [
                 FormFieldGroup(
                   children: [
                     FormFieldBlock(
                       label: l10n.remoteDshMode,
-                      helper: _dshMode == SshDshMode.managed ? l10n.remoteManagedHelp : l10n.remoteAttachOnlyHelp,
+                      helper: switch (_dshMode) {
+                        SshDshMode.none => l10n.remoteSshModeAgentHostHelp,
+                        SshDshMode.managed => l10n.remoteManagedHelp,
+                        SshDshMode.attachOnly => l10n.remoteAttachOnlyHelp,
+                      },
                       child: SegmentedPill<SshDshMode>(
                         segments: [
+                          PillSegment(SshDshMode.none, l10n.remoteAgentsOnly),
                           PillSegment(SshDshMode.managed, l10n.remoteManaged),
                           PillSegment(SshDshMode.attachOnly, l10n.remoteAttachOnly),
                         ],
@@ -723,7 +819,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                         helper: l10n.remoteStartCommandHelp,
                         child: TextField(controller: _command, autocorrect: false, style: mono),
                       )
-                    else ...[
+                    else if (_dshMode == SshDshMode.attachOnly) ...[
                       FormFieldBlock(
                         key: _fieldKeys[_F.remotePort],
                         error: _errors[_F.remotePort],
@@ -740,14 +836,16 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                         key: _fieldKeys[_F.attachToken],
                         error: _errors[_F.attachToken],
                         label: l10n.remoteDshToken,
-                        helper: l10n.remoteDshTokenHelp,
+                        helper: _hasSavedAttachToken && _attachToken.text.trim().isEmpty
+                            ? l10n.remoteAttachTokenSavedKeep
+                            : l10n.remoteDshTokenHelp,
                         child: TextField(
                           controller: _attachToken,
                           obscureText: true,
                           autocorrect: false,
                           enableSuggestions: false,
                           enableIMEPersonalizedLearning: false,
-                          onChanged: (_) => _edited(_F.attachToken),
+                          onChanged: (_) => _editedSecret(_F.attachToken, _hasSavedAttachToken),
                         ),
                       ),
                     ],
@@ -768,6 +866,14 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                   ],
                 ),
                 SettingsSwitchTile(
+                  key: const ValueKey('ssh-form-join-hive'),
+                  title: l10n.remoteSshJoinHive,
+                  subtitle: l10n.remoteSshJoinHiveHelp,
+                  value: _joinHive,
+                  onChanged: (v) => setState(() => _joinHive = v),
+                ),
+                SettingsSwitchTile(
+                  key: const ValueKey('ssh-form-compression'),
                   title: l10n.remoteSshCompression,
                   subtitle: l10n.remoteSshCompressionHelp,
                   value: _compression,
@@ -838,6 +944,9 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                       ),
                       FormFieldBlock(
                         label: l10n.remoteSocks5ProxyPassword,
+                        helper: _hasSavedProxyPassword && _proxyPassword.text.isEmpty
+                            ? l10n.remotePasswordSavedKeep
+                            : null,
                         child: TextField(
                           controller: _proxyPassword,
                           obscureText: true,
@@ -845,6 +954,7 @@ class _SshHostFormPageState extends ConsumerState<SshHostFormPage> with FieldPas
                           autocorrect: false,
                           enableSuggestions: false,
                           enableIMEPersonalizedLearning: false,
+                          onChanged: (_) => _editedSecret(null, _hasSavedProxyPassword),
                         ),
                       ),
                     ],
@@ -962,7 +1072,7 @@ enum _F { host, user, port, password, key, remotePort, attachToken, proxyHost, p
 /// A compact text action in a field label row; its label ends flush with the
 /// field's edge.
 class _SmallTextButton extends StatelessWidget {
-  const _SmallTextButton({required this.label, required this.onPressed});
+  const _SmallTextButton({super.key, required this.label, required this.onPressed});
 
   final String label;
   final VoidCallback? onPressed;
