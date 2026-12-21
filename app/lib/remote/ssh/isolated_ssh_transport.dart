@@ -36,6 +36,16 @@ const int _cmdExecOpen = 11;
 const int _cmdExecWrite = 12;
 const int _cmdExecEndStdin = 13;
 const int _cmdExecClose = 14;
+// Main isolate -> worker isolate: the local consumer paused or resumed a
+// downstream byte stream. Pausing the worker's subscription makes the SSH
+// socket stop being read once the in-flight chunks drain, so a slow consumer
+// (file write, busy UI) no longer grows unbounded queues on either side.
+const int _cmdFlow = 15;
+
+/// Stream identifiers carried by [_cmdFlow].
+const int _flowTunnel = 0;
+const int _flowExecOut = 1;
+const int _flowExecErr = 2;
 
 // ---- messages, worker isolate -> main isolate ----
 const int _evWorkerPort = 101;
@@ -166,34 +176,28 @@ class IsolatedSshTransport implements SshTransport, RemoteBootstrapShell, Remote
   }
 
   void _onRaw(Object? raw) {
-    if (raw is! List) return;
-    if (raw.isNotEmpty && raw.first is int) {
-      unawaited(_onEvent(raw.cast<Object?>()));
+    if (raw is! List || raw.isEmpty) return;
+    final first = raw[0];
+    if (first is int) {
+      _dispatch(first, raw);
       return;
     }
-    if (raw.length == 2 && raw[0] is String) {
-      _onWorkerCrash(raw[0] as String);
+    if (raw.length == 2 && first is String) {
+      _onWorkerCrash(first);
     }
   }
 
-  Future<void> _onEvent(List<Object?> raw) async {
-    final kind = raw[0] as int;
+  /// Handles worker events synchronously on the main isolate. Byte-pump events
+  /// (data, done, errors) run once per chunk, so they must not bounce through
+  /// an async function and allocate a Future each; only the host-key verdict
+  /// is genuinely asynchronous.
+  void _dispatch(int kind, List raw) {
     switch (kind) {
       case _evWorkerPort:
         if (!_workerPort.isCompleted) _workerPort.complete(raw[1] as SendPort);
         return;
       case _evVerifyHostKey:
-        final reply = raw[1] as SendPort;
-        final key = PresentedHostKey(raw[2] as String, raw[3] as String);
-        var ok = false;
-        try {
-          ok = await _verifyHostKey!(key);
-        } catch (e, st) {
-          _hostKeyError = e;
-          _hostKeyStack = st;
-          ok = false;
-        }
-        reply.send(ok);
+        unawaited(_verifyHostKeyEvent(raw[1] as SendPort, PresentedHostKey(raw[2] as String, raw[3] as String)));
         return;
       case _evReply:
         final completer = _pending.remove(raw[1] as int);
@@ -243,6 +247,18 @@ class IsolatedSshTransport implements SshTransport, RemoteBootstrapShell, Remote
         _execs[raw[1] as int]?._finishError(_unpackFailure(raw[2]));
         return;
     }
+  }
+
+  Future<void> _verifyHostKeyEvent(SendPort reply, PresentedHostKey key) async {
+    var ok = false;
+    try {
+      ok = await _verifyHostKey!(key);
+    } catch (e, st) {
+      _hostKeyError = e;
+      _hostKeyStack = st;
+      ok = false;
+    }
+    reply.send(ok);
   }
 
   void _onTransportClosed() {
@@ -319,6 +335,14 @@ class IsolatedSshTransport implements SshTransport, RemoteBootstrapShell, Remote
     final worker = _worker;
     if (worker == null || _disposed) return;
     worker.send(message);
+  }
+
+  /// Relays a listener pause/resume to the worker. Fire-and-forget: the
+  /// consumer's own stream already stopped delivering, and at most a handful
+  /// of already-sent chunks can still arrive before the worker pauses.
+  void _setFlow(int kind, int id, bool paused) {
+    if (_disposed || _workerClosed) return;
+    _send(<Object?>[_cmdFlow, kind, id, paused]);
   }
 
   Future<Object?> _request(List<Object?> body, {Duration? timeout}) {
@@ -460,7 +484,13 @@ class _IsolatedTunnelChannel implements TunnelChannel {
 
   final IsolatedSshTransport _owner;
   final int _id;
-  final StreamController<Uint8List> _incoming = StreamController<Uint8List>();
+  // Pausing the listener pauses the worker's SSH channel subscription, so a
+  // slow consumer (e.g. a backed-up local socket) applies TCP backpressure to
+  // the remote side instead of buffering the whole download in memory.
+  late final StreamController<Uint8List> _incoming = StreamController<Uint8List>(
+    onPause: () => _owner._setFlow(_flowTunnel, _id, true),
+    onResume: () => _owner._setFlow(_flowTunnel, _id, false),
+  );
   bool _destroyed = false;
 
   @override
@@ -514,8 +544,14 @@ class _IsolatedExecChannel implements SshExecChannel {
 
   final IsolatedSshTransport _owner;
   final int _id;
-  final StreamController<Uint8List> _out = StreamController<Uint8List>();
-  final StreamController<Uint8List> _err = StreamController<Uint8List>();
+  late final StreamController<Uint8List> _out = StreamController<Uint8List>(
+    onPause: () => _owner._setFlow(_flowExecOut, _id, true),
+    onResume: () => _owner._setFlow(_flowExecOut, _id, false),
+  );
+  late final StreamController<Uint8List> _err = StreamController<Uint8List>(
+    onPause: () => _owner._setFlow(_flowExecErr, _id, true),
+    onResume: () => _owner._setFlow(_flowExecErr, _id, false),
+  );
   final Completer<void> _done = Completer<void>();
   int? _exitCode;
   String? _exitSignal;
@@ -607,6 +643,92 @@ class _IsolatedExecChannel implements SshExecChannel {
 
 typedef _WorkerEntry = SendPort;
 
+// Chunks up to this size are coalesced (for at most [_coalesceDelay]) before
+// crossing the isolate boundary. SSH data packets are frequently small; one
+// port message per packet wastes a serialization and a wakeup each time.
+const int _coalesceBytes = 32 * 1024;
+const Duration _coalesceDelay = Duration(milliseconds: 1);
+
+/// Accumulates small byte chunks into fewer, larger isolate messages.
+class _ChunkSender {
+  _ChunkSender(this._send);
+
+  final void Function(Uint8List data) _send;
+  BytesBuilder? _builder;
+  Timer? _timer;
+
+  void add(Uint8List chunk) {
+    if (chunk.isEmpty) return;
+    if (_builder == null && chunk.length >= _coalesceBytes) {
+      _send(chunk);
+      return;
+    }
+    (_builder ??= BytesBuilder(copy: true)).add(chunk);
+    if (_builder!.length >= _coalesceBytes) {
+      flush();
+    } else {
+      _timer ??= Timer(_coalesceDelay, flush);
+    }
+  }
+
+  /// Emits anything still buffered, preserving order before a done/error
+  /// event that follows on the same stream.
+  void flush() {
+    _timer?.cancel();
+    _timer = null;
+    final builder = _builder;
+    _builder = null;
+    if (builder == null || builder.isEmpty) return;
+    _send(builder.takeBytes());
+  }
+
+  void dispose() {
+    _timer?.cancel();
+    _timer = null;
+    _builder = null;
+  }
+}
+
+/// A worker-side subscription whose pause state is driven by the main
+/// isolate through [_cmdFlow].
+class _FlowControlledSub {
+  _FlowControlledSub(this._subscription);
+
+  final StreamSubscription _subscription;
+  bool _paused = false;
+  bool _canceled = false;
+
+  void setPaused(bool paused) {
+    if (_canceled || _paused == paused) return;
+    _paused = paused;
+    if (paused) {
+      _subscription.pause();
+    } else {
+      _subscription.resume();
+    }
+  }
+
+  void cancel() {
+    if (_canceled) return;
+    _canceled = true;
+    unawaited(_subscription.cancel());
+  }
+}
+
+class _WorkerStream {
+  _WorkerStream(this.sub, this.sender);
+
+  final _FlowControlledSub sub;
+  final _ChunkSender sender;
+
+  void flush() => sender.flush();
+
+  void dispose() {
+    sender.dispose();
+    sub.cancel();
+  }
+}
+
 @pragma('vm:entry-point')
 void _workerMain(SendPort mainSend) {
   _SshWorker(mainSend).start();
@@ -634,14 +756,84 @@ class _SshWorker {
   Completer<void>? _cancel;
   final Map<int, TunnelChannel> _tunnels = <int, TunnelChannel>{};
   final Map<int, SshExecChannel> _execs = <int, SshExecChannel>{};
+  final Map<int, _WorkerStream> _tunnelStreams = <int, _WorkerStream>{};
+  final Map<int, ({_WorkerStream out, _WorkerStream err})> _execStreams =
+      <int, ({_WorkerStream out, _WorkerStream err})>{};
   int _nextChannel = 1;
   bool _closedSent = false;
 
   void start() {
     _rx.listen((Object? raw) {
-      if (raw is List) unawaited(_onCommand(raw.cast<Object?>()));
+      if (raw is! List || raw.isEmpty) return;
+      final cmd = raw[0];
+      if (cmd is int) _handleCommand(cmd, raw);
     });
     _main.send(<Object?>[_evWorkerPort, _rx.sendPort]);
+  }
+
+  void _handleCommand(int cmd, List raw) {
+    switch (cmd) {
+      case _cmdFlow:
+        _applyFlow(raw[1] as int, raw[2] as int, raw[3] == true);
+        return;
+      case _cmdCancel:
+        _cancelConnect();
+        return;
+      case _cmdClose:
+        _transport?.close();
+        return;
+      case _cmdTunnelDestroy:
+        _destroyTunnel(raw[1] as int);
+        return;
+      case _cmdConnect:
+        unawaited(_connect(raw.cast<Object?>()));
+        return;
+      case _cmdPing:
+        unawaited(_ping(raw.cast<Object?>()));
+        return;
+      case _cmdRun:
+        unawaited(_run(raw.cast<Object?>(), bootstrap: false));
+        return;
+      case _cmdRunBootstrap:
+        unawaited(_run(raw.cast<Object?>(), bootstrap: true));
+        return;
+      case _cmdOpenTunnel:
+        unawaited(_openTunnel(raw.cast<Object?>()));
+        return;
+      case _cmdTunnelWrite:
+        unawaited(_tunnelWrite(raw.cast<Object?>()));
+        return;
+      case _cmdTunnelEnd:
+        unawaited(_tunnelEnd(raw.cast<Object?>()));
+        return;
+      case _cmdExecOpen:
+        unawaited(_execOpen(raw.cast<Object?>()));
+        return;
+      case _cmdExecWrite:
+        unawaited(_execWrite(raw.cast<Object?>()));
+        return;
+      case _cmdExecEndStdin:
+        unawaited(_execEndStdin(raw.cast<Object?>()));
+        return;
+      case _cmdExecClose:
+        unawaited(_execClose(raw.cast<Object?>()));
+        return;
+    }
+  }
+
+  void _applyFlow(int kind, int id, bool paused) {
+    final _FlowControlledSub? sub = switch (kind) {
+      _flowTunnel => _tunnelStreams[id]?.sub,
+      _flowExecOut => _execStreams[id]?.out.sub,
+      _flowExecErr => _execStreams[id]?.err.sub,
+      _ => null,
+    };
+    sub?.setPaused(paused);
+  }
+
+  void _destroyTunnel(int id) {
+    _tunnels.remove(id)?.destroy();
+    _tunnelStreams.remove(id)?.dispose();
   }
 
   void _reply(int id, Object? data) => _main.send(<Object?>[_evReply, id, true, data]);
@@ -662,43 +854,6 @@ class _SshWorker {
       return answer == true;
     } finally {
       reply.close();
-    }
-  }
-
-  Future<void> _onCommand(List<Object?> msg) async {
-    final cmd = msg[0] as int;
-    switch (cmd) {
-      case _cmdConnect:
-        return _connect(msg);
-      case _cmdCancel:
-        _cancelConnect();
-        return;
-      case _cmdClose:
-        _transport?.close();
-        return;
-      case _cmdPing:
-        return _ping(msg);
-      case _cmdRun:
-        return _run(msg, bootstrap: false);
-      case _cmdRunBootstrap:
-        return _run(msg, bootstrap: true);
-      case _cmdOpenTunnel:
-        return _openTunnel(msg);
-      case _cmdTunnelWrite:
-        return _tunnelWrite(msg);
-      case _cmdTunnelEnd:
-        return _tunnelEnd(msg);
-      case _cmdTunnelDestroy:
-        _tunnels.remove(msg[1] as int)?.destroy();
-        return;
-      case _cmdExecOpen:
-        return _execOpen(msg);
-      case _cmdExecWrite:
-        return _execWrite(msg);
-      case _cmdExecEndStdin:
-        return _execEndStdin(msg);
-      case _cmdExecClose:
-        return _execClose(msg);
     }
   }
 
@@ -800,25 +955,35 @@ class _SshWorker {
       final channel = await _need().openTunnel(host, port);
       final id = _nextChannel++;
       _tunnels[id] = channel;
+      final sender = _ChunkSender((data) {
+        _main.send(<Object?>[_evTunnelData, id, data]);
+      });
       var ended = false;
       void finish() {
         if (ended) return;
         ended = true;
         _tunnels.remove(id);
+        _tunnelStreams.remove(id);
+        sender.dispose();
         _main.send(<Object?>[_evTunnelDone, id]);
       }
 
-      channel.stream.listen(
-        (Uint8List data) {
-          _main.send(<Object?>[_evTunnelData, id, data]);
-        },
+      final sub = channel.stream.listen(
+        sender.add,
         onError: (Object error, StackTrace stack) {
+          if (ended) return;
+          sender.flush();
           _main.send(<Object?>[_evTunnelError, id, _packFailure(error)]);
           finish();
         },
-        onDone: finish,
+        onDone: () {
+          if (ended) return;
+          sender.flush();
+          finish();
+        },
         cancelOnError: true,
       );
+      _tunnelStreams[id] = _WorkerStream(_FlowControlledSub(sub), sender);
       _reply(reqId, id);
     } catch (error) {
       _replyError(reqId, error);
@@ -865,35 +1030,49 @@ class _SshWorker {
       final channel = await _need().execute(command, timeout: timeout);
       final id = _nextChannel++;
       _execs[id] = channel;
-      channel.stdout.listen(
-        (Uint8List data) {
-          _main.send(<Object?>[_evExecStdout, id, data]);
-        },
+      final outSender = _ChunkSender((data) {
+        _main.send(<Object?>[_evExecStdout, id, data]);
+      });
+      final errSender = _ChunkSender((data) {
+        _main.send(<Object?>[_evExecStderr, id, data]);
+      });
+      final outSub = channel.stdout.listen(
+        outSender.add,
         onDone: () {
+          outSender.flush();
           _main.send(<Object?>[_evExecOutDone, id]);
         },
         onError: (Object error, StackTrace stack) {
+          outSender.flush();
           _main.send(<Object?>[_evExecOutError, id, _packFailure(error)]);
         },
         cancelOnError: true,
       );
-      channel.stderr.listen(
-        (Uint8List data) {
-          _main.send(<Object?>[_evExecStderr, id, data]);
-        },
+      final errSub = channel.stderr.listen(
+        errSender.add,
         onDone: () {
+          errSender.flush();
           _main.send(<Object?>[_evExecErrDone, id]);
         },
         onError: (Object error, StackTrace stack) {
+          errSender.flush();
           _main.send(<Object?>[_evExecErrError, id, _packFailure(error)]);
         },
         cancelOnError: true,
       );
+      _execStreams[id] = (
+        out: _WorkerStream(_FlowControlledSub(outSub), outSender),
+        err: _WorkerStream(_FlowControlledSub(errSub), errSender),
+      );
       channel.done.then(
         (_) {
+          outSender.flush();
+          errSender.flush();
           _main.send(<Object?>[_evExecDone, id, channel.exitCode, channel.exitSignal]);
         },
         onError: (Object error, StackTrace stack) {
+          outSender.flush();
+          errSender.flush();
           _main.send(<Object?>[_evExecDoneError, id, _packFailure(error)]);
         },
       );
@@ -935,7 +1114,15 @@ class _SshWorker {
 
   Future<void> _execClose(List<Object?> msg) async {
     final reqId = msg[1] as int;
-    final channel = _execs.remove(msg[2] as int);
+    final id = msg[2] as int;
+    final channel = _execs.remove(id);
+    final streams = _execStreams.remove(id);
+    if (streams != null) {
+      streams.out.sender.flush();
+      streams.err.sender.flush();
+      streams.out.dispose();
+      streams.err.dispose();
+    }
     if (channel == null) {
       _reply(reqId, null);
       return;

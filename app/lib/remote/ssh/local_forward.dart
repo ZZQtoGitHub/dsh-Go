@@ -87,7 +87,6 @@ class _Pair {
   final TunnelChannel channel;
   final void Function(_Pair) onDone;
   StreamSubscription<List<int>>? _up;
-  StreamSubscription<List<int>>? _down;
   bool _done = false;
 
   void start() {
@@ -100,16 +99,19 @@ class _Pair {
       onError: (_) => destroy(),
       cancelOnError: true,
     );
-    _down = channel.stream.listen(
-      socket.add,
-      onDone: () async {
-        try {
-          await socket.flush();
-        } catch (_) {}
-        destroy();
-      },
-      onError: (_) => destroy(),
-      cancelOnError: true,
+    // addStream pauses the channel stream whenever the local socket cannot
+    // accept more bytes, so the flow-control pause propagates back through the
+    // SSH isolate to the remote server instead of buffering without limit.
+    unawaited(
+      socket.addStream(channel.stream).then(
+        (_) async {
+          try {
+            await socket.flush();
+          } catch (_) {}
+          destroy();
+        },
+        onError: (Object _) => destroy(),
+      ),
     );
   }
 
@@ -117,7 +119,6 @@ class _Pair {
     if (_done) return;
     _done = true;
     unawaited(_up?.cancel());
-    unawaited(_down?.cancel());
     try {
       channel.destroy();
     } catch (_) {}
