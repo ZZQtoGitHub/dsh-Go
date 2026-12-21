@@ -4,6 +4,7 @@ import 'package:dsh_client/dsh_client.dart';
 
 import '../../l10n/l10n.dart';
 import '../link_status.dart';
+import 'isolated_ssh_transport.dart';
 import 'local_forward.dart';
 import 'remote_bootstrap.dart';
 import 'socks5_socket.dart';
@@ -71,7 +72,7 @@ class SshHostLink implements HostLink {
     this.keepAliveTimeout = const Duration(seconds: 10),
     this.tunnelProbeTimeout = const Duration(seconds: 10),
     this.retryFirstOpen = true,
-  }) : _transportFactory = transportFactory ?? DartSshTransport.connect,
+  }) : _transportFactory = transportFactory ?? IsolatedSshTransport.connect,
        _connectClient = connectClient ?? _defaultConnector,
        _backoff = backoff ?? Backoff() {
     _kickSub = kicks?.listen((_) => kick());
@@ -739,7 +740,7 @@ Future<PresentedHostKey> fetchHostKey(
           ),
   );
   try {
-    final transport = await (transportFactory ?? DartSshTransport.connect)(params, (key) {
+    final transport = await (transportFactory ?? IsolatedSshTransport.connect)(params, (key) {
       seen = key;
       return false;
     });
