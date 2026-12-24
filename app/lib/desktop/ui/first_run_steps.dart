@@ -65,9 +65,11 @@ class DesktopSetupPrefsStep extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
+    final habits = desktopHabits(l10n);
     final theme = Theme.of(context);
     final hairline = DshSurfaces.of(context).card.hairline;
     final themeMode = ref.watch(settingsProvider.select((s) => s.themeMode));
+    final canCheckUpdates = ref.watch(appUpdateProvider.select((u) => u.loaded && u.checkable));
     final autoUpdate = ref.watch(appUpdateProvider.select((u) => u.autoCheck));
 
     return Column(
@@ -127,7 +129,7 @@ class DesktopSetupPrefsStep extends ConsumerWidget {
                     key: const ValueKey('wizard-auto-start'),
                     icon: AppIcons.autostart,
                     title: l10n.desktopAutoStart,
-                    subtitle: l10n.desktopAutoStartHint,
+                    subtitle: habits.autoStartHint,
                     value: autoStart,
                     onChanged: (v) => unawaited(DesktopWindow.instance.setAutoStart(v)),
                   ),
@@ -138,21 +140,23 @@ class DesktopSetupPrefsStep extends ConsumerWidget {
                   builder: (context, closeToTray, _) => _HabitToggleRow(
                     key: const ValueKey('wizard-close-to-tray'),
                     icon: AppIcons.computer,
-                    title: l10n.desktopCloseToTray,
-                    subtitle: l10n.desktopCloseToTrayHint,
+                    title: habits.closing,
+                    subtitle: habits.closingHint,
                     value: closeToTray,
                     onChanged: (v) => unawaited(DesktopWindow.instance.setCloseToTray(v)),
                   ),
                 ),
-                Divider(height: 1, thickness: 0.5, indent: 16, endIndent: 16, color: hairline),
-                _HabitToggleRow(
-                  key: const ValueKey('wizard-auto-update'),
-                  icon: AppIcons.autoUpdate,
-                  title: l10n.desktopPrefsAutoUpdate,
-                  subtitle: l10n.desktopPrefsAutoUpdateHint,
-                  value: autoUpdate,
-                  onChanged: (v) => unawaited(ref.read(appUpdateProvider.notifier).setAutoCheck(v)),
-                ),
+                if (canCheckUpdates) ...[
+                  Divider(height: 1, thickness: 0.5, indent: 16, endIndent: 16, color: hairline),
+                  _HabitToggleRow(
+                    key: const ValueKey('wizard-auto-update'),
+                    icon: AppIcons.autoUpdate,
+                    title: l10n.desktopPrefsAutoUpdate,
+                    subtitle: l10n.desktopPrefsAutoUpdateHint,
+                    value: autoUpdate,
+                    onChanged: (v) => unawaited(ref.read(appUpdateProvider.notifier).setAutoCheck(v)),
+                  ),
+                ],
               ],
             ),
           ),
@@ -771,6 +775,7 @@ class DesktopSetupReadyStep extends ConsumerWidget {
             .where((b) => (!hideAcpDsh || b.id != acpDshBackendId) && agentBackendStatus(l10n, b).$1 == StatusTone.ok)
             .length;
     final themeMode = ref.watch(settingsProvider.select((s) => s.themeMode));
+    final canCheckUpdates = ref.watch(appUpdateProvider.select((u) => u.loaded && u.checkable));
     final autoUpdate = ref.watch(appUpdateProvider.select((u) => u.autoCheck));
 
     final themeLabel = switch (themeMode) {
@@ -781,7 +786,7 @@ class DesktopSetupReadyStep extends ConsumerWidget {
     final habitsText = [
       themeLabel,
       if (DesktopWindow.instance.autoStart.value) l10n.desktopAutoStart,
-      if (autoUpdate) l10n.desktopPrefsAutoUpdate,
+      if (canCheckUpdates && autoUpdate) l10n.desktopPrefsAutoUpdate,
     ].join(' · ');
 
     final said = [

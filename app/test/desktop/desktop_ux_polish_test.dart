@@ -18,6 +18,7 @@ import 'package:dsh_app/desktop/ui/right_click.dart';
 import 'package:dsh_app/desktop/ui/window_controls.dart';
 import 'package:dsh_app/desktop/window.dart';
 import 'package:dsh_app/l10n/l10n.dart';
+import 'package:dsh_app/state/android_features.dart' show operatingSystemProvider;
 import 'package:dsh_app/state/mention_state.dart';
 import 'package:dsh_app/state/session_search.dart';
 import 'package:dsh_app/state/sessions_state.dart';
@@ -65,6 +66,9 @@ Future<void> _command(WidgetTester tester, LogicalKeyboardKey key) async {
 }
 
 class _FakeWindowControls implements WindowControls {
+  @override
+  final ValueNotifier<bool> fullScreen = ValueNotifier(false);
+
   int drags = 0;
   int maximizes = 0;
   int minimizes = 0;
@@ -391,7 +395,15 @@ void main() {
       DesktopWindow.instance.debugReset();
       addTearDown(DesktopWindow.instance.debugReset);
 
-      await tester.pumpWidget(desktopApp(overrides: desktopOverrides()));
+      await tester.pumpWidget(
+        desktopApp(
+          overrides: [
+            ...desktopOverrides(),
+            // Windows desktop has cue sounds (Linux desktop hides the dead Sounds section).
+            operatingSystemProvider.overrideWithValue('windows'),
+          ],
+        ),
+      );
       await _settle(tester);
 
       // No Voice Call button in ChatHeader on desktop.

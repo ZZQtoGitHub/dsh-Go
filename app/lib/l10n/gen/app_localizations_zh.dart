@@ -8054,6 +8054,21 @@ class L10nZh extends L10n {
   String get companionLogSearch => '搜索聊天记录';
 
   @override
+  String get companionLogLatest => '回到最新';
+
+  @override
+  String get companionLogProcess => '思考与工具';
+
+  @override
+  String get companionStarterDay => '想跟你说说我今天';
+
+  @override
+  String get companionStarterPlan => '帮我理一理今天要做的事';
+
+  @override
+  String get companionStarterTale => '随便讲点什么给我听';
+
+  @override
   String get companionLogNoMatch => '没有找到相关的记录。';
 
   @override
@@ -8333,7 +8348,7 @@ class L10nZh extends L10n {
 
   @override
   String companionMemoryScope(String host) {
-    return '保存在$host，两种模式共用。你可以随时改或忘。';
+    return '保存在$host';
   }
 
   @override
@@ -8358,7 +8373,7 @@ class L10nZh extends L10n {
   String get companionMemoryEmpty => '还没有记下什么';
 
   @override
-  String get companionMemoryEmptyHint => '聊过的事她会慢慢记住；想让她特别记牢的，直接写在这里就行。';
+  String get companionMemoryEmptyHint => '聊过的事，她会慢慢记住。';
 
   @override
   String get companionMemoryUnsupported => '这台主机还不能保存她的记忆';
@@ -8436,9 +8451,6 @@ class L10nZh extends L10n {
   String get companionModelTitle => '她的模型';
 
   @override
-  String get companionModelFullHint => '看屏吐槽、整理记忆也用它';
-
-  @override
   String get companionModelFlash => 'DeepSeek Flash';
 
   @override
@@ -8499,9 +8511,6 @@ class L10nZh extends L10n {
 
   @override
   String get companionHostUnavailable => '电脑那边暂时接不了这次对话。检查连接和更新后再试，或在「对话方式」里换成轻量模式。';
-
-  @override
-  String get companionMenuRestartLightHint => '开始新对话，保留旧记录';
 
   @override
   String get companionMenuRestartLightConfirm => '开始一段新对话。她记得的事和旧聊天记录都会保留。';
@@ -8631,9 +8640,6 @@ class L10nZh extends L10n {
 
   @override
   String get companionAlwaysOnHint => '离开小屋她也在通知栏陪着你，可以直接回她一句。';
-
-  @override
-  String get companionAlwaysOnRunning => '她在通知栏里陪着你';
 
   @override
   String get companionAlwaysOnNoNotify => '通知被关了，打开后才能在通知栏里回她';
@@ -9179,6 +9185,9 @@ class L10nZh extends L10n {
 
   @override
   String get companionTasksEmpty => '你还没交代我什么事呢。';
+
+  @override
+  String get companionTasksEmptyHint => '跟我说一句「明早九点叫我」就好。';
 
   @override
   String get companionTasksEarlier => '更早的事';
@@ -10556,6 +10565,18 @@ class L10nZh extends L10n {
   String get companionAppearanceBackdrop => '房间背景';
 
   @override
+  String get companionAppearanceTalk => '聊天样式';
+
+  @override
+  String get companionTalkPage => '纯文字';
+
+  @override
+  String get companionTalkBubbles => '气泡';
+
+  @override
+  String get companionTalkSample => '好呀。\n\n慢慢说，我听着呢。';
+
+  @override
   String get companionBackdropTheme => '氛围渐变';
 
   @override
@@ -10605,9 +10626,6 @@ class L10nZh extends L10n {
 
   @override
   String get companionBindSessionTitle => '绑定已有会话';
-
-  @override
-  String get companionBindSessionHint => '切回之前留在主机上的伙伴小屋对话';
 
   @override
   String get companionBindSessionSheetHint => '显示这台主机上原有的伙伴小屋对话（含已归档）。';
@@ -10725,6 +10743,297 @@ class L10nZh extends L10n {
 
   @override
   String get companionHiveHelpersNobody => '连上有 Agent 的设备，就能在这里选。';
+
+  @override
+  String get companionToolHiveLook => '查看蜂巢';
+
+  @override
+  String get companionToolHiveStart => '拉蜂巢群';
+
+  @override
+  String get companionToolHiveSay => '群内发言';
+
+  @override
+  String get companionToolHiveAnswer => '转达决定';
+
+  @override
+  String get companionToolHiveStop => '停止群任务';
+
+  @override
+  String get companionToolHiveInvite => '邀请入群';
+
+  @override
+  String get companionToolHiveKick => '移出成员';
+
+  @override
+  String get companionToolHiveConfig => '调整成员配置';
+
+  @override
+  String get companionToolHiveTask => '管理群任务';
+
+  @override
+  String get companionToolHiveDelete => '删除蜂巢群';
+
+  @override
+  String get companionToolRemember => '记住这件事';
+
+  @override
+  String get companionToolRecall => '翻看记忆';
+
+  @override
+  String get companionToolForget => '忘掉记录';
+
+  @override
+  String get companionToolReminder => '设个提醒';
+
+  @override
+  String get companionToolPhotos => '查看相册';
+
+  @override
+  String get companionToolMapOpen => '打开地图';
+
+  @override
+  String companionToolHiveLookCounts(int devices, int rooms) {
+    return '$devices 台设备 · $rooms 个群';
+  }
+
+  @override
+  String companionToolHiveLookFullCounts(int devices, int agents, int rooms) {
+    return '$devices 台设备 · $agents 个 Agent · $rooms 个群';
+  }
+
+  @override
+  String get companionToolBadgeJoined => '+ 入群';
+
+  @override
+  String get companionToolBadgeRemoved => '- 移出';
+
+  @override
+  String get companionToolBadgeResetSession => '重开会话';
+
+  @override
+  String get companionToolBadgeTaskCreated => '新增任务';
+
+  @override
+  String get companionToolBadgeTaskAssigned => '指派任务';
+
+  @override
+  String get companionToolBadgeWatching => '盯紧中';
+
+  @override
+  String get companionToolBadgeUnwatched => '取消盯紧';
+
+  @override
+  String get companionToolBadgeDefault => '恢复默认';
+
+  @override
+  String get companionToolBadgeStopped => '已停止所有成员';
+
+  @override
+  String get companionToolBadgeDeleted => '已删除群聊';
+
+  @override
+  String get companionToolOpenRoom => '打开群聊';
+
+  @override
+  String companionToolCatHive(int count) {
+    return '蜂巢管理 $count 项';
+  }
+
+  @override
+  String companionToolCatMemory(int count) {
+    return '记忆 $count 项';
+  }
+
+  @override
+  String companionToolCatDevice(int count) {
+    return '本机操作 $count 项';
+  }
+
+  @override
+  String companionToolCatHost(int count) {
+    return '主机操作 $count 项';
+  }
+
+  @override
+  String companionToolFailedCount(int count) {
+    return '$count 项失败';
+  }
+
+  @override
+  String get companionToolNeedsApproval => '等待你的确认';
+
+  @override
+  String get companionToolFieldRoom => '群聊';
+
+  @override
+  String get companionToolFieldMember => '成员';
+
+  @override
+  String get companionToolFieldMembers => '成员';
+
+  @override
+  String get companionToolFieldDevice => '设备';
+
+  @override
+  String get companionToolFieldModel => '模型';
+
+  @override
+  String get companionToolFieldEffort => '思考深度';
+
+  @override
+  String get companionToolFieldCwd => '工作目录';
+
+  @override
+  String get companionToolFieldMode => '权限';
+
+  @override
+  String get companionToolFieldTask => '任务';
+
+  @override
+  String get companionToolFieldMessage => '内容';
+
+  @override
+  String get companionToolFieldReset => '会话';
+
+  @override
+  String get companionToolFieldCandidates => '同名成员';
+
+  @override
+  String get companionHiveModeSplit => '分工';
+
+  @override
+  String get companionHiveModeEach => '各自答';
+
+  @override
+  String get companionHiveStateWorking => '进行中';
+
+  @override
+  String get companionHiveStateDecide => '等你决定';
+
+  @override
+  String get companionHiveStateApprove => '等你允许';
+
+  @override
+  String get companionHiveStatePaused => '已暂停';
+
+  @override
+  String get companionHiveStateDone => '已完成';
+
+  @override
+  String get companionHiveStateIdle => '待命中';
+
+  @override
+  String get companionHiveActionEnter => '进群聊';
+
+  @override
+  String get companionHiveActionStop => '停下';
+
+  @override
+  String get companionHiveActionResume => '继续';
+
+  @override
+  String get companionHiveResumePrompt => '继续刚才的工作吧';
+
+  @override
+  String get companionHiveWatchOn => '盯紧中';
+
+  @override
+  String get companionHiveWatchOff => '盯紧';
+
+  @override
+  String get companionHiveActionReport => '让伙伴汇报';
+
+  @override
+  String companionHiveAskStatusPrompt(String room) {
+    return '帮我看看「$room」现在进展怎么样';
+  }
+
+  @override
+  String companionHiveMoreRooms(int count) {
+    return '+$count 个群';
+  }
+
+  @override
+  String get companionHiveAddMember => '加成员';
+
+  @override
+  String get companionHiveHubTitle => '蜂巢指挥台';
+
+  @override
+  String get companionHiveAutoApprove => '免审批模式';
+
+  @override
+  String get companionHiveAutoApproveOnHint => '已开启：伙伴执行增删成员、改权限和删群不再逐次确认';
+
+  @override
+  String get companionHiveAutoApproveOffHint => '移出成员、删群或开启全部放行前，会先请你确认';
+
+  @override
+  String get companionHiveHubDevices => '在线设备与负载';
+
+  @override
+  String get companionHiveHubNewRoom => '新建蜂巢群';
+
+  @override
+  String get companionHiveHubRooms => '活跃与关注的群';
+
+  @override
+  String get companionHiveHubEmpty => '还没有活跃的蜂巢群';
+
+  @override
+  String get companionHiveHubEmptySub => '拉几个 Agent 进群分工协作，或直接对伙伴说想做成什么。';
+
+  @override
+  String companionHiveHubDeviceLoad(int agents, int busy) {
+    return '$agents 在线 · $busy 在忙';
+  }
+
+  @override
+  String companionHiveHubDeviceIdle(int agents) {
+    return '$agents 在线 · 空闲';
+  }
+
+  @override
+  String get companionHiveHubDeviceOffline => '未连接';
+
+  @override
+  String get companionHiveHubOpenMap => '打开完整蜂巢地图';
+
+  @override
+  String companionHiveBadgeLabel(int rooms) {
+    return '蜂巢，$rooms 个活跃群';
+  }
+
+  @override
+  String companionHiveBadgeAttention(int count) {
+    return '蜂巢，$count 项待处理';
+  }
+
+  @override
+  String get companionProcessShowTitle => '显示思考与工具过程';
+
+  @override
+  String get companionProcessToggleShow => '显示思考与工具过程';
+
+  @override
+  String get companionProcessToggleHide => '隐藏思考与工具过程';
+
+  @override
+  String get companionProcessThinkingHeader => '思考过程';
+
+  @override
+  String companionProcessThinkingSpan(String span) {
+    return '思考 $span';
+  }
+
+  @override
+  String get companionProcessThinkingActive => '正在思考…';
+
+  @override
+  String companionProcessToolsHeader(int count) {
+    return '调用过程 · $count 步';
+  }
 
   @override
   String get computerThisComputer => '这台电脑';
@@ -11140,10 +11449,14 @@ class L10nZh extends L10n {
   String get desktopTipCopyPath => '改动卡里右键某个文件，可以复制它的路径';
 
   @override
-  String get desktopTipShortcuts => 'Enter 发送、Shift+Enter 换行，按 Ctrl+/ 查看全部快捷键';
+  String desktopTipShortcuts(String keys) {
+    return 'Enter 发送、Shift+Enter 换行，按 $keys 查看全部快捷键';
+  }
 
   @override
-  String get desktopTipSearch => '按 Ctrl+K 搜索对话，方向键选中后回车直接打开';
+  String desktopTipSearch(String keys) {
+    return '按 $keys 搜索对话，方向键选中后回车直接打开';
+  }
 
   @override
   String get desktopAgentRunningHintBusy => '生成中 · 右键发送可打断';
@@ -11161,10 +11474,14 @@ class L10nZh extends L10n {
   String get desktopActivityTipEditResend => '右键已发消息，可编辑后重发';
 
   @override
-  String get desktopActivityTipSearch => '按 Ctrl+K 快速搜索历史对话';
+  String desktopActivityTipSearch(String keys) {
+    return '按 $keys 快速搜索历史对话';
+  }
 
   @override
-  String get desktopActivityTipShortcuts => '按 Ctrl+/ 查看全部快捷键';
+  String desktopActivityTipShortcuts(String keys) {
+    return '按 $keys 查看全部快捷键';
+  }
 
   @override
   String get desktopFirewallMissingTitle => '允许局域网访问';
@@ -11241,13 +11558,13 @@ class L10nZh extends L10n {
   String get desktopAutoStart => '开机自动启动';
 
   @override
-  String get desktopAutoStartHint => '登录 Windows 时自动启动并最小化到系统托盘，保持本机主机随时在线';
+  String get desktopAutoStartHint => '登录系统时自动启动并最小化到系统托盘，保持本机主机随时在线';
 
   @override
   String get desktopReopenWizard => '重新打开安装向导';
 
   @override
-  String get desktopReopenWizardHint => '再次检查本机 Agent、桌面偏好、手机配对与防火墙设置';
+  String get desktopReopenWizardHint => '再次检查本机 Agent、桌面偏好与手机配对';
 
   @override
   String get desktopPrefsTitle => '按你的习惯配置桌面端';
@@ -11485,6 +11802,84 @@ class L10nZh extends L10n {
 
   @override
   String get desktopPairScopeLanWithRemote => '二维码仅局域网 · 已通过 DSH Remote 支持跨网';
+
+  @override
+  String get macAutoStartHint => '登录时自动启动，不弹出窗口，保持本机主机随时在线';
+
+  @override
+  String get macCloseToMenuBar => '关闭窗口后继续运行';
+
+  @override
+  String get macCloseToMenuBarHint => '主机留在后台，点程序坞或菜单栏图标重新打开；关闭此项后，关窗会直接退出';
+
+  @override
+  String get macMenuAbout => '关于 DSH Go';
+
+  @override
+  String get macMenuBringAllToFront => '前置全部窗口';
+
+  @override
+  String get macMenuCloseWindow => '关闭窗口';
+
+  @override
+  String get macMenuCopy => '拷贝';
+
+  @override
+  String get macMenuCut => '剪切';
+
+  @override
+  String get macMenuEdit => '编辑';
+
+  @override
+  String get macMenuFile => '文件';
+
+  @override
+  String get macMenuFullScreen => '进入全屏幕';
+
+  @override
+  String get macMenuHelp => '帮助';
+
+  @override
+  String get macMenuHide => '隐藏 DSH Go';
+
+  @override
+  String get macMenuHideOthers => '隐藏其他';
+
+  @override
+  String get macMenuMinimize => '最小化';
+
+  @override
+  String get macMenuPaste => '粘贴';
+
+  @override
+  String get macMenuQuit => '退出 DSH Go';
+
+  @override
+  String get macMenuRedo => '重做';
+
+  @override
+  String get macMenuSelectAll => '全选';
+
+  @override
+  String get macMenuServices => '服务';
+
+  @override
+  String get macMenuSettings => '设置…';
+
+  @override
+  String get macMenuShowAll => '全部显示';
+
+  @override
+  String get macMenuUndo => '撤销';
+
+  @override
+  String get macMenuView => '显示';
+
+  @override
+  String get macMenuWindow => '窗口';
+
+  @override
+  String get macMenuZoom => '缩放';
 
   @override
   String get desktopWindowTrayHardwareRender => '恢复硬件渲染并重启';
@@ -14654,6 +15049,15 @@ class L10nZh extends L10n {
   String get harmonyPluginVoiceUnavailable => '这台设备不能听你开口';
 
   @override
+  String get hiveDesktopChat => '请在官方 DSH Desktop 中查看对话，或在蜂巢群里给它发消息。';
+
+  @override
+  String get hiveUseCurrentDsh => '使用当前 DSH 对话';
+
+  @override
+  String get hiveUseCurrentDshAbout => '沿用这段对话的上下文和设置。加入后，其他成员可以读取后续消息。';
+
+  @override
   String get hiveTitle => '蜂巢';
 
   @override
@@ -14688,9 +15092,7 @@ class L10nZh extends L10n {
   String get hiveLastHour => '最近 1 小时';
 
   @override
-  String hiveBackToNow(String time) {
-    return '$time · 回到现在';
-  }
+  String get hiveBackToNow => '回到现在';
 
   @override
   String get hiveJustNow => '刚刚';
@@ -14996,6 +15398,36 @@ class L10nZh extends L10n {
   String get roomLess => '收起';
 
   @override
+  String roomAsks(String who, String to) {
+    return '$who 问 $to';
+  }
+
+  @override
+  String roomReplies(String who, String to) {
+    return '$who 回复 $to';
+  }
+
+  @override
+  String roomTells(String who, String to) {
+    return '$who 对 $to 说';
+  }
+
+  @override
+  String roomAsksYou(String who) {
+    return '$who 问你';
+  }
+
+  @override
+  String roomRepliesYou(String who) {
+    return '$who 回复你';
+  }
+
+  @override
+  String roomTellsYou(String who) {
+    return '$who 对你说';
+  }
+
+  @override
   String roomWorking(String agent, String task) {
     return '$agent 在$task';
   }
@@ -15075,7 +15507,7 @@ class L10nZh extends L10n {
 
   @override
   String hiveNewRoomSplit(String agent) {
-    return '$agent 先看怎么分，别的来认领。可按成员单独设置权限，进群后也能随时改。';
+    return '$agent 先看怎么分，别的来认领。';
   }
 
   @override
@@ -15083,12 +15515,12 @@ class L10nZh extends L10n {
 
   @override
   String hiveNewRoomSplitWith(String agent, String others) {
-    return '$agent 先看怎么分，$others 同时开始熟悉情况，别的来认领。可按成员单独设置权限，进群后也能随时改。';
+    return '$agent 先看怎么分，$others 同时开始熟悉情况，别的来认领。';
   }
 
   @override
   String hiveNewRoomEach(String agent) {
-    return '互相看不到，都答完了由 $agent 合成一个结论。可按成员单独设置权限。';
+    return '互相看不到，都答完了由 $agent 合成一个结论。';
   }
 
   @override
@@ -15190,6 +15622,14 @@ class L10nZh extends L10n {
   }
 
   @override
+  String get roomLatest => '回到最新';
+
+  @override
+  String roomMadeCount(int count) {
+    return '$count 个文件';
+  }
+
+  @override
   String get roomMade => '产出';
 
   @override
@@ -15202,11 +15642,6 @@ class L10nZh extends L10n {
   String get hiveNowTitle => '正在进行';
 
   @override
-  String hiveLastHourCount(int count) {
-    return '$count 条动态';
-  }
-
-  @override
   String get roomDigestProgress => '进展';
 
   @override
@@ -15214,9 +15649,6 @@ class L10nZh extends L10n {
 
   @override
   String get roomDigestYours => '等你';
-
-  @override
-  String get roomDigestNothing => '还没有做完的事';
 
   @override
   String roomDigestSilent(String agent, String task, int minutes) {
@@ -15416,6 +15848,78 @@ class L10nZh extends L10n {
   @override
   String hivePairSshNodeDone(String name) {
     return '已配对 $name';
+  }
+
+  @override
+  String get roomAddMember => '添加成员';
+
+  @override
+  String get roomAddMemberAction => '添加到群';
+
+  @override
+  String get roomNoMembers => '群里还没有成员';
+
+  @override
+  String get roomNoMembersAbout => '添加一位 Agent 即可继续协作';
+
+  @override
+  String get roomSeatConfigure => '配置成员';
+
+  @override
+  String get roomSeatConfigureAbout => '调整昵称、模型、思考深度、工作目录与权限';
+
+  @override
+  String roomSeatConfigureTitle(String name) {
+    return '配置 $name';
+  }
+
+  @override
+  String get roomMemberBackend => '选择 Agent';
+
+  @override
+  String get roomMemberBackendHint => '可重复添加同一个 Agent，每个实例独立对话与配置';
+
+  @override
+  String get roomMemberNameLabel => '成员昵称';
+
+  @override
+  String get roomMemberNameHint => '留空将自动分配昵称';
+
+  @override
+  String get roomMemberNameInvalidAt => '昵称不能包含 @';
+
+  @override
+  String get roomMemberModelCustomHint => '留空跟随默认，或输入模型 ID';
+
+  @override
+  String get roomMemberModelCustom => '自定义模型 ID';
+
+  @override
+  String get roomMemberCwdFollowRoom => '跟随群目录';
+
+  @override
+  String get roomMemberCwdBrowse => '浏览目录';
+
+  @override
+  String get roomMemberCwdPathHint => '留空跟随群目录，或输入路径';
+
+  @override
+  String get roomMemberCwdResetNote => '更改工作目录会为此成员开启新会话，群内讨论记录与上下文会保留。';
+
+  @override
+  String get roomMemberSave => '保存配置';
+
+  @override
+  String get roomMemberRemoveFromDraft => '从列表中移除';
+
+  @override
+  String hiveNewRoomAddAnother(String name) {
+    return '再加一个 $name';
+  }
+
+  @override
+  String hiveRoomSeatLimitReached(int count) {
+    return '每个群最多 $count 位成员';
   }
 
   @override
@@ -28157,6 +28661,414 @@ class L10nZh extends L10n {
 
   @override
   String get autoResumeUntitled => '未命名会话';
+
+  @override
+  String get skydiveTitle => 'Skydive';
+
+  @override
+  String get skydiveSignIn => '登录 ChatGPT';
+
+  @override
+  String get skydiveLoginHint => '需要支持 Skydive 的订阅，登录凭据加密保存在本机';
+
+  @override
+  String get skydiveLoginWaiting => '等待浏览器授权';
+
+  @override
+  String get skydiveLoginOk => 'ChatGPT 登录成功';
+
+  @override
+  String get skydiveLoginFailed => '登录失败';
+
+  @override
+  String get skydiveLoggedOut => '已退出 ChatGPT 账号';
+
+  @override
+  String get skydiveAccount => 'ChatGPT 账号';
+
+  @override
+  String skydiveAccountId(String id) {
+    return '账号 $id';
+  }
+
+  @override
+  String skydiveExpires(String date) {
+    return '授权到 $date';
+  }
+
+  @override
+  String get skydiveExpiring => '即将过期';
+
+  @override
+  String get skydiveFree => '免费套餐可能用不了 Skydive';
+
+  @override
+  String get skydiveLoginAgain => '用浏览器重新登录';
+
+  @override
+  String get skydivePasteCallback => '粘贴回调链接';
+
+  @override
+  String get skydivePasteCallbackHint => '浏览器没有自动跳回时用';
+
+  @override
+  String get skydiveCopyAuth => '复制授权链接';
+
+  @override
+  String get skydiveCopyAuthHint => '换一个浏览器登录';
+
+  @override
+  String get skydiveCopySuccess => '已复制授权链接';
+
+  @override
+  String get skydivePasteHelp => '登录后，复制浏览器地址栏里 localhost:1455 开头的链接';
+
+  @override
+  String get skydivePaste => '粘贴';
+
+  @override
+  String get skydivePasteEmpty => '请先粘贴回调链接';
+
+  @override
+  String get skydiveLoginFinish => '完成登录';
+
+  @override
+  String get skydivePickScreen => '操控方式';
+
+  @override
+  String get skydiveBackground => '后台屏';
+
+  @override
+  String get skydivePrivileged => '主屏';
+
+  @override
+  String get skydiveAccessibility => '主屏 · 无障碍';
+
+  @override
+  String get skydiveBackgroundHint => '在另一块屏幕上操作，你照常用手机';
+
+  @override
+  String get skydiveMainHint => '操作你眼前的屏幕';
+
+  @override
+  String get skydiveAccessHint => '也是眼前的屏幕，不用 Shizuku';
+
+  @override
+  String get skydiveNeedsChannel => '先连接 Shizuku、无线 ADB 或 Root';
+
+  @override
+  String get skydiveNeedsAccess => '先开启无障碍服务';
+
+  @override
+  String get skydiveConnect => '去连接';
+
+  @override
+  String get skydiveEnable => '去开启';
+
+  @override
+  String get skydiveOpenSettings => '去设置';
+
+  @override
+  String get skydiveTaskHint => '想让 Skydive 帮你做什么？';
+
+  @override
+  String get skydiveVoiceHintText => '写下任务，或留空后直接说话';
+
+  @override
+  String get skydivePromptBattery => '打开设置查看电池';
+
+  @override
+  String get skydiveBrowser => '浏览器';
+
+  @override
+  String get skydivePromptBrowser => '返回桌面并打开浏览器';
+
+  @override
+  String get skydiveVersion => '系统版本';
+
+  @override
+  String get skydivePromptVersion => '打开设置查看系统版本';
+
+  @override
+  String get skydiveVoice => '实时语音';
+
+  @override
+  String get skydiveMicBlocked => '麦克风权限被拒绝了';
+
+  @override
+  String get skydiveMicDenied => '未授予麦克风权限';
+
+  @override
+  String get skydiveStart => '开始';
+
+  @override
+  String get skydiveSubtitle => '开始后，所选屏幕将共享给 ChatGPT';
+
+  @override
+  String get skydiveVoiceSubtitle => '开始后，屏幕和麦克风声音将共享给 ChatGPT';
+
+  @override
+  String get skydiveSharing => '正在与 ChatGPT 共享所选屏幕';
+
+  @override
+  String get skydiveVoiceSharing => '正在与 ChatGPT 共享屏幕和麦克风声音';
+
+  @override
+  String get skydiveConnecting => '连接中';
+
+  @override
+  String get skydiveReconnecting => '重连中';
+
+  @override
+  String get skydiveApproval => '等你确认';
+
+  @override
+  String get skydivePaused => '安全暂停';
+
+  @override
+  String get skydiveMic => '麦克风';
+
+  @override
+  String get skydiveSpeaker => '外放';
+
+  @override
+  String get skydiveListening => '直接说出你想做的事';
+
+  @override
+  String get skydiveInterrupt => '打断播报';
+
+  @override
+  String skydiveClearDrawings(int count) {
+    return '清除标注 $count';
+  }
+
+  @override
+  String get skydiveFollowUp => '追加指令…';
+
+  @override
+  String get skydiveResume => '输入指令以恢复操作…';
+
+  @override
+  String get skydiveDraft => '连接后即可发送…';
+
+  @override
+  String get skydiveBlocked => '已拦截';
+
+  @override
+  String get skydiveHandoff => '移到主屏接管';
+
+  @override
+  String get skydiveDeny => '拒绝';
+
+  @override
+  String get skydiveApprove => '允许';
+
+  @override
+  String skydiveLastStop(String reason) {
+    return '已停止 · $reason';
+  }
+
+  @override
+  String get skydiveSendFailed => '未能发送，已保留输入内容';
+
+  @override
+  String get skydiveStopFailed => '未能停止会话，请重试';
+
+  @override
+  String get skydiveHandoffFailed => '未能移到主屏，请重试';
+
+  @override
+  String get skydiveTranscript => '会话记录';
+
+  @override
+  String skydiveHistory(int count) {
+    return '记录 · $count';
+  }
+
+  @override
+  String get skydiveLatest => '回到最新';
+
+  @override
+  String get skydiveSpeed => '速度';
+
+  @override
+  String get skydiveStandard => '标准';
+
+  @override
+  String get skydiveFast => '极速';
+
+  @override
+  String get skydiveCost => '极速会多用额度';
+
+  @override
+  String get skydiveReasoning => '推理';
+
+  @override
+  String get skydiveLow => '低';
+
+  @override
+  String get skydiveMedium => '中';
+
+  @override
+  String get skydiveHigh => '高';
+
+  @override
+  String get skydiveDraw => '标注';
+
+  @override
+  String get skydiveOverlay => '胶囊';
+
+  @override
+  String get skydivePointer => '指针';
+
+  @override
+  String get skydivePointerFast => '速度优先';
+
+  @override
+  String get skydivePointerSmooth => '丝滑优先';
+
+  @override
+  String get skydiveGlow => '边缘光';
+
+  @override
+  String get skydiveSketchCaption => '省电模式已打开';
+
+  @override
+  String get skydiveOverlayMissing => '未开启无障碍或悬浮窗，只在本应用内显示';
+
+  @override
+  String get skydiveLocked => '会话进行中，停止后可以改';
+
+  @override
+  String get skydivePlayback => '播放语音回复';
+
+  @override
+  String get skydiveExperiment => '手机任务优先用 Skydive';
+
+  @override
+  String get skydiveOptions => '高级选项';
+
+  @override
+  String get skydiveSettings => '允许操作系统设置';
+
+  @override
+  String get skydivePermissions => '操控权限';
+
+  @override
+  String get skydivePermissionsHint => 'DSH Go 自身、系统设置、授权弹窗等';
+
+  @override
+  String get skydiveLiveGrants => '自动保存，下一次开始实时会话时生效';
+
+  @override
+  String get skydiveOwnAppHint => '可查看对话、修改设置，也能点「停止」和「确认」';
+
+  @override
+  String get skydiveSystemUi => '系统授权与安全界面';
+
+  @override
+  String get skydiveProtectedHint => '可操作内置保护名单中的应用，可能造成资金损失。自定义禁用仍生效';
+
+  @override
+  String get skydiveSecretsHint => '仅主屏无障碍模式，可在敏感输入框内填入文字';
+
+  @override
+  String get skydiveAccessDisconnected => '无障碍已开启，服务尚未连接';
+
+  @override
+  String get skydiveSettingsHint => '允许操作设置应用。系统授权界面需单独开启';
+
+  @override
+  String get skydiveContext => '智能界面辅助';
+
+  @override
+  String get skydiveContextHint => '用屏幕上的控件信息定位和核对操作，只随你的文字指令附上';
+
+  @override
+  String get skydiveInitialApp => '后台屏先打开的应用';
+
+  @override
+  String get skydiveInitialAppHint => '搜索应用名或输入包名';
+
+  @override
+  String get skydivePickApp => '选择应用';
+
+  @override
+  String get skydiveAppMissing => '找不到这个应用，请重新选择。';
+
+  @override
+  String get skydiveAppLaunchFailed => '应用未能在后台屏打开，请换一个应用或改用主屏。';
+
+  @override
+  String get skydiveFloatingPreview => '悬浮预览';
+
+  @override
+  String get skydivePreview => '后台屏预览';
+
+  @override
+  String get skydivePreviewWaiting => '等待后台屏画面…';
+
+  @override
+  String get skydivePreviewFailed => '本机无法显示预览，后台会话仍在运行。';
+
+  @override
+  String get skydiveAppNoResults => '未找到应用，可输入完整包名后按回车。';
+
+  @override
+  String get skydiveAppListFailed => '应用列表加载失败，可输入完整包名后按回车。';
+
+  @override
+  String get skydiveTest => '连接自检';
+
+  @override
+  String get skydiveTesting => '检测中';
+
+  @override
+  String get skydiveCheck => '自检';
+
+  @override
+  String get skydivePassed => '连接正常';
+
+  @override
+  String get skydiveFailed => '自检失败';
+
+  @override
+  String skydiveHandshake(int time) {
+    return '握手 $time ms';
+  }
+
+  @override
+  String skydiveReady(int time) {
+    return '就绪 $time ms';
+  }
+
+  @override
+  String get skydiveUnknownError => '未知错误';
+
+  @override
+  String get skydiveHintForbidden => '服务器拒绝了连接（403）。可能与客户端版本、账号权限或所在地区有关。';
+
+  @override
+  String get skydiveHintAuth => '登录已失效，请通过浏览器重新登录。';
+
+  @override
+  String get skydiveHintRtc => '实时通道连接失败，如使用代理，请检查 UDP 转发。';
+
+  @override
+  String skydiveFrames(int count) {
+    return '$count 帧';
+  }
+
+  @override
+  String skydiveForeground(String name) {
+    return '前台应用 · $name';
+  }
+
+  @override
+  String get skydiveActions => '最近操作';
+
+  @override
+  String get skydiveClearActions => '清空';
 
   @override
   String get slimTitle => '精简模式';
