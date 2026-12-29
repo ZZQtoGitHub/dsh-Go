@@ -37,6 +37,17 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      - name: Free disk space
+        run: |
+          set -euo pipefail
+          df -h /
+          sudo rm -rf /usr/local/lib/android/sdk/emulator /usr/local/lib/android/sdk/system-images \
+            /usr/local/lib/android/sdk/ndk/27.3.13750724 /usr/local/lib/android/sdk/ndk/29.0.14206865 \
+            /usr/local/lib/android/sdk/ndk/30.0.16248370 /usr/local/lib/android/sdk/cmake \
+            /usr/local/lib/android/sdk/sources /usr/share/dotnet /opt/ghc /opt/microsoft 2>/dev/null || true
+          sudo rm -rf /usr/local/lib/android/sdk/platforms/android-3[0-9] 2>/dev/null || true
+          df -h /
+
       - name: Java 17
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
@@ -133,6 +144,13 @@ jobs:
           name: side-apk-2.3.3
           path: app/build/app/outputs/flutter-apk/app-arm64-release.apk
           retention-days: 7
+
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          df -h || true
+          du -sh "$HOME/.gradle" app/build 2>/dev/null || true
+          tail -n 150 "$HOME"/.gradle/daemon/*/daemon-*.out.log 2>/dev/null | tail -n 150 || true
 
       - name: Clean signing key
         if: always()
