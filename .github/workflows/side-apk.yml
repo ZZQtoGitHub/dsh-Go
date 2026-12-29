@@ -45,7 +45,7 @@ jobs:
             /usr/local/lib/android/sdk/ndk/27.3.13750724 /usr/local/lib/android/sdk/ndk/29.0.14206865 \
             /usr/local/lib/android/sdk/ndk/30.0.16248370 /usr/local/lib/android/sdk/cmake \
             /usr/local/lib/android/sdk/sources /usr/share/dotnet /opt/ghc /opt/microsoft 2>/dev/null || true
-          sudo rm -rf /usr/local/lib/android/sdk/platforms/android-3[0-9] 2>/dev/null || true
+          for d in /usr/local/lib/android/sdk/platforms/*; do [ "$(basename "$d")" = "android-36" ] || sudo rm -rf "$d"; done
           df -h /
 
       - name: Java 17
