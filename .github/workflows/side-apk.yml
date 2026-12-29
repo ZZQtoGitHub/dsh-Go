@@ -1,0 +1,135 @@
+# Fork-only side build on GitHub-hosted runners.
+# Merges nothing; builds the fork's main (upstream v2.3.3 + fork features) and
+# signs with the fork keystore stored in repository secrets.
+name: Side APK (fork, hosted)
+
+on:
+  push:
+    branches: [build-side-2.3.3]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version name without a leading v
+        required: false
+        default: "2.3.3"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: side-apk-fork
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: 3.47.7
+  TZ: Asia/Shanghai
+  DSH_MAVEN_MIRRORS: "0"
+
+jobs:
+  build:
+    name: Build side arm64 APK and sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Java 17
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Android SDK packages
+        run: |
+          set -euo pipefail
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "SDK=$SDK"
+          SDKM=$(ls -1 "$SDK"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -n 1 || true)
+          [ -x "$SDKM" ] || { echo "sdkmanager not found under $SDK"; exit 1; }
+          yes | "$SDKM" --licenses >/dev/null 2>&1 || true
+          "$SDKM" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+          ls "$SDK/ndk"
+
+      - name: Flutter dependencies and local.properties
+        working-directory: app
+        run: |
+          set -euo pipefail
+          flutter pub get --enforce-lockfile
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$SDK" "$FLUTTER_ROOT" > android/local.properties
+          cat android/local.properties
+
+      - name: Runtime bundle from official v2.3.3 APK
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 -o /tmp/official.apk \
+            "https://github.com/ccch1mneyyy/dsh-Go/releases/download/v2.3.3/dsh-go-2.3.3-arm64.apk"
+          mkdir -p runtime/out/arm64-v8a/assets/runtime runtime/out/arm64-v8a/jniLibs/arm64-v8a
+          unzip -o -j /tmp/official.apk 'assets/runtime/*' -d runtime/out/arm64-v8a/assets/runtime
+          unzip -o -j /tmp/official.apk \
+            'lib/arm64-v8a/libproot.so' 'lib/arm64-v8a/libproot-loader.so' \
+            'lib/arm64-v8a/libtalloc.so' 'lib/arm64-v8a/libandroid-shmem.so' \
+            -d runtime/out/arm64-v8a/jniLibs/arm64-v8a
+          ls -la runtime/out/arm64-v8a/assets/runtime runtime/out/arm64-v8a/jniLibs/arm64-v8a
+          python3 -I tooling/check_runtime_bundle.py arm64
+          rm -f /tmp/official.apk
+
+      - name: Materialize the signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${KEYSTORE_BASE64:?missing ANDROID_KEYSTORE_BASE64}"
+          : "${STORE_PASSWORD:?missing ANDROID_KEYSTORE_PASSWORD}"
+          : "${KEY_ALIAS:?missing ANDROID_KEY_ALIAS}"
+          : "${KEY_PASSWORD:?missing ANDROID_KEY_PASSWORD}"
+          store="$RUNNER_TEMP/release.jks"
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$store"
+          cat > app/android/key.properties <<EOF
+          storeFile=$store
+          storePassword=$STORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          keyPassword=$KEY_PASSWORD
+          EOF
+          umask 022
+          echo "Signing key ready (alias $KEY_ALIAS)"
+
+      - name: Build side APK
+        env:
+          VERSION_NAME: ${{ inputs.version || '2.3.3' }}
+        run: |
+          set -euo pipefail
+          bash tooling/build-apk.sh --side --no-companion --keep-daemon --build-name "$VERSION_NAME"
+
+      - name: Verify APK
+        run: |
+          set -euo pipefail
+          APK=app/build/app/outputs/flutter-apk/app-arm64-release.apk
+          ls -l "$APK"
+          sha256sum "$APK"
+          keytool -printcert -jarfile "$APK" | grep -E 'SHA1:|SHA256:' | head -4
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          "$SDK/build-tools/36.0.0/aapt2" dump badging "$APK" | head -3
+
+      - name: Upload APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: side-apk-2.3.3
+          path: app/build/app/outputs/flutter-apk/app-arm64-release.apk
+          retention-days: 7
+
+      - name: Clean signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks" app/android/key.properties
