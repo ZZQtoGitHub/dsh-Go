@@ -214,6 +214,7 @@ jobs:
           n=$(( ${last:-0} + 1 ))
           tag="side-${VERSION}-${n}"
           asset="dsh-go-${VERSION}-side-socks5-emptypass-ssh-isolate.apk"
+          SRC=$(git rev-parse HEAD)
           cp "$APK_PATH" "/tmp/$asset"
           cat > /tmp/release-notes.md <<EOF
           ## DSH Go ${VERSION} 共存版（${tag}）
@@ -232,7 +233,7 @@ jobs:
           ### 资产校验
           - 文件：${asset}
           - SHA-256：${APK_SHA}
-          - 源码：${GITHUB_SHA}
+          - 源码：${SRC}
           EOF
           args=(--repo "$GITHUB_REPOSITORY" --target main --title "DSH Go ${VERSION}（共存版：SOCKS5 + 空密码 SSH + SSH isolate）" --notes-file /tmp/release-notes.md)
           if [ "$PRERELEASE" = "true" ]; then args+=(--prerelease); fi
