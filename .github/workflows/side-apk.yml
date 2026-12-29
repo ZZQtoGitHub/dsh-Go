@@ -24,6 +24,8 @@ env:
   FLUTTER_VERSION: 3.47.7
   TZ: Asia/Shanghai
   DSH_MAVEN_MIRRORS: "0"
+  ANDROID_HOME: /usr/local/lib/android/sdk
+  ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
 
 jobs:
   build:
@@ -57,6 +59,7 @@ jobs:
           yes | "$SDKM" --licenses >/dev/null 2>&1 || true
           "$SDKM" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
           ls "$SDK/ndk"
+          grep -n 'Pkg.Revision' "$SDK/ndk/28.2.13676358/source.properties" || true
 
       - name: Flutter dependencies and local.properties
         working-directory: app
