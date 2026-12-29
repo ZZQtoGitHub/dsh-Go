@@ -1,23 +1,43 @@
-# Fork-only side build on GitHub-hosted runners.
-# Merges nothing; builds the fork's main (upstream v2.3.3 + fork features) and
-# signs with the fork keystore stored in repository secrets.
+# Fork-only side build + release on GitHub-hosted runners.
+#
+# Builds fork main (upstream release + fork features: SOCKS5, empty-password SSH,
+# isolated SSH transport) and signs with the fork keystore stored in repo secrets.
+#
+# Inputs (workflow_dispatch):
+#   version        upstream release version without the leading v (e.g. 2.3.3)
+#   sync_upstream  merge upstream tag v<version> into main first; aborts cleanly on conflict
+#   publish        create the GitHub Release (tag side-<version>-<n>) with the signed APK
+#   prerelease     mark that Release as a prerelease
 name: Side APK (fork, hosted)
 
 on:
-  push:
-    branches: [build-side-2.3.3]
   workflow_dispatch:
     inputs:
       version:
-        description: Version name without a leading v
+        description: Version name without a leading v (e.g. 2.3.3)
+        required: true
+        type: string
+      sync_upstream:
+        description: Merge upstream v<version> into main before building
         required: false
-        default: "2.3.3"
+        default: false
+        type: boolean
+      publish:
+        description: Create a GitHub Release with the signed APK
+        required: false
+        default: false
+        type: boolean
+      prerelease:
+        description: Mark the created Release as prerelease
+        required: false
+        default: false
+        type: boolean
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: side-apk-fork
+  group: side-apk-${{ inputs.version }}
   cancel-in-progress: false
 
 env:
@@ -27,6 +47,7 @@ env:
   ANDROID_HOME: /usr/local/lib/android/sdk
   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
   ANDROID_NDK_HOME: /usr/local/lib/android/sdk/ndk/28.2.13676358
+  EXPECTED_CERT_SHA256: E0:26:A8:6D:47:9F:08:13:8D:01:57:8F:4D:BE:4B:4B:F0:C2:8E:BE:6F:16:BD:6A:55:00:A2:F1:20:E5:E9:B7
 
 jobs:
   build:
@@ -36,6 +57,25 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Merge upstream release tag
+        if: ${{ inputs.sync_upstream == true }}
+        run: |
+          set -euo pipefail
+          git config user.name "dsh-go-actions"
+          git config user.email "dsh-go-actions@users.noreply.github.com"
+          git fetch --no-tags https://github.com/ccch1mneyyy/dsh-Go.git \
+            "refs/tags/v${{ inputs.version }}:refs/tags/upstream-v${{ inputs.version }}"
+          if ! git merge --no-ff --no-edit "upstream-v${{ inputs.version }}"; then
+            echo "::error::upstream v${{ inputs.version }} conflicts with fork main; resolve locally and push, then rerun without sync_upstream"
+            git merge --abort || true
+            exit 1
+          fi
+          git push origin HEAD:main
+          echo "merged upstream v${{ inputs.version }} at $(git rev-parse --short HEAD)"
 
       - name: Free disk space
         run: |
@@ -70,7 +110,6 @@ jobs:
           [ -x "$SDKM" ] || { echo "sdkmanager not found under $SDK"; exit 1; }
           yes | "$SDKM" --licenses >/dev/null 2>&1 || true
           "$SDKM" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
-          ls "$SDK/ndk"
           grep -n 'Pkg.Revision' "$SDK/ndk/28.2.13676358/source.properties" || true
 
       - name: Flutter dependencies and local.properties
@@ -82,11 +121,14 @@ jobs:
           printf 'sdk.dir=%s\nflutter.sdk=%s\n' "$SDK" "$FLUTTER_ROOT" > android/local.properties
           cat android/local.properties
 
-      - name: Runtime bundle from official v2.3.3 APK
+      - name: Runtime bundle from official APK
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          curl -fL --retry 3 -o /tmp/official.apk \
-            "https://github.com/ccch1mneyyy/dsh-Go/releases/download/v2.3.3/dsh-go-2.3.3-arm64.apk"
+          base="https://github.com/ccch1mneyyy/dsh-Go/releases/download/v${VERSION}"
+          asset="dsh-go-${VERSION}-arm64.apk"
+          curl -fL --retry 3 -o /tmp/official.apk "${base}/${asset}"
           mkdir -p runtime/out/arm64-v8a/assets/runtime runtime/out/arm64-v8a/jniLibs/arm64-v8a
           unzip -o -j /tmp/official.apk 'assets/runtime/*' -d runtime/out/arm64-v8a/assets/runtime
           unzip -o -j /tmp/official.apk \
@@ -123,7 +165,7 @@ jobs:
 
       - name: Build side APK
         env:
-          VERSION_NAME: ${{ inputs.version || '2.3.3' }}
+          VERSION_NAME: ${{ inputs.version }}
         run: |
           set -euo pipefail
           bash tooling/build-apk.sh --side --no-companion --keep-daemon --build-name "$VERSION_NAME"
@@ -133,17 +175,69 @@ jobs:
           set -euo pipefail
           APK=app/build/app/outputs/flutter-apk/app-arm64-release.apk
           ls -l "$APK"
-          sha256sum "$APK"
-          keytool -printcert -jarfile "$APK" | grep -E 'SHA1:|SHA256:' | head -4
+          SHA=$(sha256sum "$APK" | awk '{print $1}')
+          CERT=$(keytool -printcert -jarfile "$APK" | grep -m1 'SHA256:' | sed 's/^[[:space:]]*SHA256:[[:space:]]*//')
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          "$SDK/build-tools/36.0.0/aapt2" dump badging "$APK" | head -3
+          BADGING=$("$SDK/build-tools/36.0.0/aapt2" dump badging "$APK" | head -1)
+          VC=$(echo "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
+          echo "APK_SHA=$SHA" >> "$GITHUB_ENV"
+          echo "APK_SIZE=$(stat -c %s "$APK")" >> "$GITHUB_ENV"
+          echo "APK_CERT=$CERT" >> "$GITHUB_ENV"
+          echo "APK_VC=$VC" >> "$GITHUB_ENV"
+          echo "sha256=$SHA"
+          echo "cert=$CERT"
+          echo "versionCode=$VC"
+          echo "$BADGING"
+          if [ "$CERT" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::unexpected signing certificate: $CERT"
+            exit 1
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: side-apk-2.3.3
+          name: side-apk-${{ inputs.version }}
           path: app/build/app/outputs/flutter-apk/app-arm64-release.apk
           retention-days: 7
+
+      - name: Publish GitHub Release
+        if: ${{ inputs.publish == true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
+          PRERELEASE: ${{ inputs.prerelease }}
+          APK_PATH: app/build/app/outputs/flutter-apk/app-arm64-release.apk
+        run: |
+          set -euo pipefail
+          last=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName -q '.[].tagName' \
+            | grep -E "^side-${VERSION}-[0-9]+$" | sed -E 's/.*-([0-9]+)$/\1/' | sort -n | tail -1 || true)
+          n=$(( ${last:-0} + 1 ))
+          tag="side-${VERSION}-${n}"
+          asset="dsh-go-${VERSION}-side-socks5-emptypass-ssh-isolate.apk"
+          cp "$APK_PATH" "/tmp/$asset"
+          cat > /tmp/release-notes.md <<EOF
+          ## DSH Go ${VERSION} 共存版（${tag}）
+
+          在**上游 v${VERSION}** 基础上合并 fork 侧全部改动编译，可与正式版共存安装。
+
+          ### 包含内容
+          - 上游 v${VERSION}
+          - fork 侧：SOCKS5 代理、SSH 空密码（PermitEmptyPasswords）、SSH isolate 后台传输（下行反压、块合并、事件同步分发）
+
+          ### 升级说明
+          - 与 side-1.9.2-1 及之后所有 side 版本同一签名证书（SHA-256 ${EXPECTED_CERT_SHA256}），可直接覆盖安装升级，无需卸载或清除数据。
+          - versionName=${VERSION}，versionCode=${APK_VC}
+          - 包名 io.github.ccch1mneyyy.dsh_app.test（共存版）
+
+          ### 资产校验
+          - 文件：${asset}
+          - SHA-256：${APK_SHA}
+          - 源码：${GITHUB_SHA}
+          EOF
+          args=(--repo "$GITHUB_REPOSITORY" --target main --title "DSH Go ${VERSION}（共存版：SOCKS5 + 空密码 SSH + SSH isolate）" --notes-file /tmp/release-notes.md)
+          if [ "$PRERELEASE" = "true" ]; then args+=(--prerelease); fi
+          gh release create "$tag" "/tmp/$asset" "${args[@]}"
+          echo "published ${tag} (versionCode ${APK_VC}, sha256 ${APK_SHA})"
 
       - name: Diagnostics on failure
         if: failure()
