@@ -40,3 +40,19 @@ Stream<void> networkKicks() {
   );
   return controller.stream;
 }
+
+/// Whether the device currently has a network path.
+///
+/// Used to hold reconnects while offline instead of spending the retry budget
+/// on a host that cannot be reached anyway. Anything unknown (missing plugin,
+/// desktop without NetworkManager, transient platform error) counts as online
+/// so a probe failure never stalls a connection attempt.
+Future<bool> deviceOnline() async {
+  try {
+    final results = await Connectivity().checkConnectivity();
+    if (results.isEmpty) return false;
+    return results.any((r) => r != ConnectivityResult.none);
+  } catch (_) {
+    return true;
+  }
+}

@@ -378,7 +378,10 @@ class IsolatedSshTransport implements SshTransport, RemoteBootstrapShell, Remote
 
   @override
   Future<void> ping({Duration timeout = const Duration(seconds: 10)}) async {
-    await _request(<Object?>[_cmdPing, timeout.inMilliseconds], timeout: timeout);
+    // The worker owns the liveness timeout (it sees the socket). Keep a small
+    // grace here so a verdict reached at the last moment still crosses the
+    // isolate port instead of being reported as a timeout on this side.
+    await _request(<Object?>[_cmdPing, timeout.inMilliseconds], timeout: timeout + const Duration(seconds: 2));
   }
 
   @override

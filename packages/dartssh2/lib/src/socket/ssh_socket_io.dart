@@ -10,6 +10,15 @@ Future<SSHSocket> connectNativeSocket(
   Duration? timeout,
 }) async {
   final socket = await Socket.connect(host, port, timeout: timeout);
+  // SSH multiplexes many small packets (keepalives, channel windows, key
+  // presses). With Nagle on, one of them can sit behind a delayed ACK and
+  // stretch an interactive round-trip by hundreds of milliseconds, which also
+  // makes keepalive replies look late.
+  try {
+    socket.setOption(SocketOption.tcpNoDelay, true);
+  } catch (_) {
+    // Not every platform exposes the option; the connection still works.
+  }
   return _SSHNativeSocket._(socket);
 }
 

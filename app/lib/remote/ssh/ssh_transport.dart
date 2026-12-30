@@ -13,6 +13,7 @@ import '../link_status.dart';
 import 'remote_shell.dart';
 import 'socks5_socket.dart';
 import 'ssh_host_config.dart';
+import 'ssh_liveness.dart';
 import 'windows_shell.dart';
 
 /// A byte pipe to `host:port` on the remote side of the SSH connection.
@@ -140,9 +141,14 @@ abstract interface class SshExecChannel {
 /// dartssh2-backed transport.
 class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlatformShell, SshExecTransport {
   /// Takes ownership of an authenticated client, including closing it.
-  DartSshTransport.fromClient(this._client);
+  /// [activity] is the inbound traffic tracker behind it, when known.
+  DartSshTransport.fromClient(this._client, [this._activity]);
 
   final SSHClient _client;
+
+  /// Inbound traffic counter for the socket behind [SSHClient]; null for
+  /// clients built elsewhere (tests).
+  final InboundActivitySocket? _activity;
 
   @override
   bool get windowsHost => isWindowsSshServer(_client.remoteVersion);
@@ -205,9 +211,12 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
       socket.destroy();
       throw const SshExecClosed();
     }
+    // Track inbound bytes so ping can treat flowing data as proof of life.
+    final activity = InboundActivitySocket(socket);
+    pendingSocket = activity;
     HostLinkError? keyVerdict;
     final client = SSHClient(
-      socket,
+      activity,
       username: params.username,
       compression: params.compression,
       identities: identities,
@@ -248,7 +257,7 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
       await client.done.catchError((_) {});
       throw const SshExecClosed();
     }
-    return DartSshTransport.fromClient(client);
+    return DartSshTransport.fromClient(client, activity);
   }
 
   /// Parses a PEM private key, mapping failures to a person-readable error.
@@ -614,7 +623,24 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
   }
 
   @override
-  Future<void> ping({Duration timeout = const Duration(seconds: 10)}) => _client.ping().timeout(timeout);
+  Future<void> ping({Duration timeout = const Duration(seconds: 10)}) async {
+    final activity = _activity;
+    if (activity == null) {
+      await _client.ping().timeout(timeout);
+      return;
+    }
+    // A congested uplink can hold the reply past the timeout while data is
+    // still arriving from the server; that traffic is equally good evidence
+    // that the connection is alive, so only silence counts as a miss.
+    final seen = activity.seq;
+    await awaitPingReply(
+      _client.ping(),
+      seenSeq: seen,
+      inbound: activity.inbound,
+      currentSeq: () => activity.seq,
+      timeout: timeout,
+    );
+  }
 
   @override
   Future<void> get done => _client.done.catchError((_) {});

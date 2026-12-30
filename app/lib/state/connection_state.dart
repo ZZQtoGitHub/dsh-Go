@@ -216,6 +216,9 @@ final sshLinkFactoryProvider = Provider<SshLinkFactory>(
       // confirmed in the UI (test connection / host sheet), so an unknown key
       // at this point fails closed.
       kicks: ref.read(networkKicksProvider),
+      // While the device is offline the link waits for the network instead of
+      // spending its retry budget on dials that cannot succeed.
+      isOnline: deviceOnline,
     );
   },
 );

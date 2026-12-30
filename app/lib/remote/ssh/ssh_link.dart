@@ -72,6 +72,8 @@ class SshHostLink implements HostLink {
     this.keepAliveTimeout = const Duration(seconds: 10),
     this.tunnelProbeTimeout = const Duration(seconds: 10),
     this.retryFirstOpen = true,
+    this.isOnline,
+    this.offlineRetryInterval = const Duration(seconds: 3),
   }) : _transportFactory = transportFactory ?? IsolatedSshTransport.connect,
        _connectClient = connectClient ?? _defaultConnector,
        _backoff = backoff ?? Backoff() {
@@ -95,6 +97,15 @@ class SshHostLink implements HostLink {
   /// False for "测试连接": report the first failure instead of retrying.
   final bool retryFirstOpen;
 
+  /// Whether the device has a network path right now (see `deviceOnline`).
+  /// Null treats the device as online. While offline, recovery waits for the
+  /// network instead of consuming attempts on dials that cannot succeed.
+  final Future<bool> Function()? isOnline;
+
+  /// How often an offline wait re-checks for connectivity; a network kick
+  /// wakes it sooner.
+  final Duration offlineRetryInterval;
+
   final _statuses = StreamController<HostLinkStatus>.broadcast(sync: true);
   final _clients = StreamController<DshClient>.broadcast();
   final _delay = InterruptibleDelay();
@@ -110,6 +121,9 @@ class SshHostLink implements HostLink {
   Future<DshClient>? _opening;
   Timer? _keepAlive;
   int _missedPings = 0;
+  Future<bool>? _pinging;
+  Completer<void>? _dialAbort;
+  bool _skipNextDelay = false;
   bool _closed = false;
   Future<DshClient>? _recovery;
   bool _needsRelogin = false;
@@ -244,34 +258,42 @@ class SshHostLink implements HostLink {
       at(HostLinkStep.connect, detail: _config.address);
       secrets = await _loadSecrets();
       _checkOpen();
-      transport = await _transportFactory(SshConnectParams.of(_config, secrets), (key) async {
-        if (_closed) return false;
-        at(HostLinkStep.verifyHostKey, detail: '${key.shortType} ${key.fingerprint}');
-        switch (checkHostKey(_config, key)) {
-          case HostKeyVerdict.trusted:
-            return true;
-          case HostKeyVerdict.mismatch:
-            throw hostKeyMismatchError(_config, key);
-          case HostKeyVerdict.unknown:
-            final prompt = promptHostKey;
-            if (prompt == null) {
-              throw HostLinkError(
-                HostLinkErrorKind.hostKeyUnverified,
-                appL10n.remoteErrFingerprintUnconfirmed,
-                detail: '${key.shortType} ${key.fingerprint}',
-              );
-            }
-            final ok = await prompt(HostKeyPrompt(hostName: _config.name, address: _config.address, key: key));
-            if (_closed) return false;
-            if (!ok) {
-              throw HostLinkError(HostLinkErrorKind.hostKeyRejected, appL10n.remoteHostTrustCancelled);
-            }
-            _config = _config.copyWith(hostKeyType: () => key.type, hostKeyFingerprint: () => key.fingerprint);
-            await pinHostKey?.call(key);
-            if (_closed) return false;
-            return true;
-        }
-      });
+      // A dial can hang for the whole connect + handshake budget on a network
+      // that just went away; exposing its abort lets a kick drop it at once.
+      final abort = Completer<void>();
+      _dialAbort = abort;
+      try {
+        transport = await _transportFactory(SshConnectParams.of(_config, secrets, cancelled: abort.future), (key) async {
+          if (_closed) return false;
+          at(HostLinkStep.verifyHostKey, detail: '${key.shortType} ${key.fingerprint}');
+          switch (checkHostKey(_config, key)) {
+            case HostKeyVerdict.trusted:
+              return true;
+            case HostKeyVerdict.mismatch:
+              throw hostKeyMismatchError(_config, key);
+            case HostKeyVerdict.unknown:
+              final prompt = promptHostKey;
+              if (prompt == null) {
+                throw HostLinkError(
+                  HostLinkErrorKind.hostKeyUnverified,
+                  appL10n.remoteErrFingerprintUnconfirmed,
+                  detail: '${key.shortType} ${key.fingerprint}',
+                );
+              }
+              final ok = await prompt(HostKeyPrompt(hostName: _config.name, address: _config.address, key: key));
+              if (_closed) return false;
+              if (!ok) {
+                throw HostLinkError(HostLinkErrorKind.hostKeyRejected, appL10n.remoteHostTrustCancelled);
+              }
+              _config = _config.copyWith(hostKeyType: () => key.type, hostKeyFingerprint: () => key.fingerprint);
+              await pinHostKey?.call(key);
+              if (_closed) return false;
+              return true;
+          }
+        });
+      } finally {
+        if (identical(_dialAbort, abort)) _dialAbort = null;
+      }
       if (_closed) {
         transport.close();
         throw StateError('link closed');
@@ -537,7 +559,19 @@ class SshHostLink implements HostLink {
     if (mux == DshConnectionState.connecting || mux == DshConnectionState.reconnecting) await _probeDsh();
   }
 
-  Future<bool> _ping(Duration timeout) async {
+  /// One probe at a time: a network kick and a keepalive tick racing each
+  /// other must not be able to double-count the same silence as two misses.
+  Future<bool> _ping(Duration timeout) {
+    final running = _pinging;
+    if (running != null) return running;
+    final probe = _probe(timeout);
+    _pinging = probe;
+    return probe.whenComplete(() {
+      if (identical(_pinging, probe)) _pinging = null;
+    });
+  }
+
+  Future<bool> _probe(Duration timeout) async {
     final transport = _transport;
     if (transport == null || _closed) return false;
     try {
@@ -585,10 +619,43 @@ class SshHostLink implements HostLink {
     return result.future;
   }
 
+  /// True when the device has no usable network path right now.
+  Future<bool> _offline() async {
+    final probe = isOnline;
+    if (probe == null) return false;
+    try {
+      return !await probe();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Drops a dial still waiting on the network; true when one was in flight.
+  bool _cancelDial() {
+    final abort = _dialAbort;
+    if (abort == null || abort.isCompleted) return false;
+    abort.complete();
+    return true;
+  }
+
   Future<DshClient> _runRecovery(HostLinkError reason) async {
     var last = reason;
     try {
       while (!_closed) {
+        if (await _offline()) {
+          // No network at all: wait for it to return instead of spending the
+          // attempts that are meant for a reachable but failing host.
+          _emit(
+            HostLinkStatus(
+              HostLinkPhase.reconnecting,
+              attempt: _backoff.attempt,
+              error: last,
+              nextRetryAt: DateTime.now().add(offlineRetryInterval),
+            ),
+          );
+          await _delay.wait(offlineRetryInterval);
+          continue;
+        }
         if (_backoff.exhausted) {
           final error = HostLinkError(
             last.kind,
@@ -600,7 +667,11 @@ class SshHostLink implements HostLink {
           _fail(error);
           throw error;
         }
-        final delay = _backoff.next();
+        // A kick or retry that dropped a stale dial retries on the new network
+        // immediately rather than sitting out another backoff.
+        final skip = _skipNextDelay;
+        _skipNextDelay = false;
+        final delay = skip ? Duration.zero : _backoff.next();
         _emit(
           HostLinkStatus(
             HostLinkPhase.reconnecting,
@@ -658,7 +729,12 @@ class SshHostLink implements HostLink {
         // survived; a dead one triggers reconnect without waiting for the
         // regular keepalive.
         unawaited(() async {
-          final alive = await _ping(const Duration(seconds: 5));
+          // Bound the wait even when a regular keepalive ping is already in
+          // flight (its own timeout is longer); after a network switch the old
+          // socket must not delay the decision by more than a few seconds.
+          final alive = await _ping(
+            const Duration(seconds: 5),
+          ).timeout(const Duration(seconds: 5), onTimeout: () => false);
           if (!alive) {
             _backoff.reset();
             _lost(
@@ -672,11 +748,23 @@ class SshHostLink implements HostLink {
           }
         }());
       case HostLinkPhase.reconnecting:
+        // The network under the wait changed: drop a stale dial and try the
+        // new network now instead of waiting out the backoff.
         _backoff.reset();
+        _skipNextDelay = true;
+        _cancelDial();
         _delay.skip();
+      case HostLinkPhase.connecting:
+        // A dial or handshake started on the old network is useless now: drop
+        // it so the attempt fails fast and is retried on the new network.
+        if (_cancelDial() || _transport != null) {
+          if (_transport != null) _teardownTransport();
+          _backoff.reset();
+          _skipNextDelay = true;
+        }
       case HostLinkPhase.failed:
         if (_status.error?.retryable ?? false) retry();
-      case HostLinkPhase.idle || HostLinkPhase.connecting:
+      case HostLinkPhase.idle:
         break;
     }
   }
@@ -686,6 +774,8 @@ class SshHostLink implements HostLink {
     if (_closed || _status.isBusy && _status.phase != HostLinkPhase.reconnecting) return;
     if (_status.phase == HostLinkPhase.reconnecting) {
       _backoff.reset();
+      _skipNextDelay = true;
+      _cancelDial();
       _delay.skip();
       return;
     }
@@ -700,6 +790,7 @@ class SshHostLink implements HostLink {
     if (_closed) return;
     _emit(HostLinkStatus.idle);
     _closed = true;
+    _cancelDial();
     _delay.cancel();
     await _kickSub?.cancel();
     await _muxSub?.cancel();

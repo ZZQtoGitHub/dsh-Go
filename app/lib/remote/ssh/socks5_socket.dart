@@ -66,6 +66,14 @@ class Socks5Socket implements SSHSocket {
     final Socket socket;
     try {
       socket = await Socket.connect(proxy.host, proxy.port, timeout: timeout);
+      // The SOCKS5 handshake and then SSH share this socket; without TCP_NODELAY
+      // Nagle adds latency to both the small handshake packets and the SSH
+      // keepalives that decide whether the link is alive.
+      try {
+        socket.setOption(SocketOption.tcpNoDelay, true);
+      } catch (_) {
+        // Optional socket option.
+      }
     } on SocketException catch (e) {
       throw Socks5Exception(Socks5Failure.proxyUnreachable, detail: e);
     } on TimeoutException catch (e) {

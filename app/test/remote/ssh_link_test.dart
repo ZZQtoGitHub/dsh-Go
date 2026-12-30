@@ -46,6 +46,7 @@ void main() {
     bool retryFirstOpen = true,
     SshSecrets secrets = const SshSecrets(password: 'pw'),
     StreamController<void>? kicks,
+    Future<bool> Function()? isOnline,
   }) {
     final l = SshHostLink(
       config: config,
@@ -59,6 +60,8 @@ void main() {
       kicks: kicks?.stream,
       keepAliveInterval: const Duration(milliseconds: 20),
       keepAliveTimeout: const Duration(milliseconds: 20),
+      isOnline: isOnline,
+      offlineRetryInterval: const Duration(milliseconds: 10),
     );
     links.add(l);
     return l;
@@ -598,6 +601,103 @@ void main() {
     expect(key.shortType, 'ED25519');
     expect(server.transports, isEmpty, reason: 'verifier refused, no session');
   });
+
+  test('offline waits for the network instead of spending the retry budget', () async {
+    var online = true;
+    final l = link(backoff: quick(maxAttempts: 2), isOnline: () async => online);
+    await l.open();
+    expect(server.connects, hasLength(1));
+
+    online = false;
+    server.last.drop();
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    expect(l.status.phase, HostLinkPhase.reconnecting);
+    expect(server.connects, hasLength(1), reason: 'no dial is made while the device is offline');
+
+    final reconnected = nextStatus(l, (s) => s.isConnected, what: '网络恢复后自动重连');
+    online = true;
+    await reconnected;
+    expect(server.connects, hasLength(2));
+  });
+
+  test('a network kick aborts a dial stuck on the old network and redials at once', () async {
+    final kicks = StreamController<void>();
+    addTearDown(kicks.close);
+    final firstStarted = Completer<void>();
+    var dials = 0;
+    final l = SshHostLink(
+      config: sampleSsh,
+      loadSecrets: () async => const SshSecrets(password: 'pw'),
+      transportFactory: (params, verify) async {
+        dials++;
+        if (dials == 1) {
+          firstStarted.complete();
+          await params.cancelled!;
+          throw const SshExecClosed();
+        }
+        return server.connect(params, verify);
+      },
+      connectClient: connector.call,
+      kicks: kicks.stream,
+      backoff: Backoff(initial: const Duration(seconds: 30), max: const Duration(seconds: 30), maxAttempts: 3),
+      keepAliveInterval: const Duration(milliseconds: 20),
+      keepAliveTimeout: const Duration(milliseconds: 20),
+    );
+    links.add(l);
+
+    final opening = l.open();
+    await firstStarted.future.timeout(const Duration(seconds: 2));
+    final stopwatch = Stopwatch()..start();
+    kicks.add(null);
+    await opening.timeout(const Duration(seconds: 2));
+    stopwatch.stop();
+    expect(l.status.isConnected, isTrue);
+    expect(dials, 2);
+    expect(stopwatch.elapsed, lessThan(const Duration(seconds: 1)), reason: 'no 30 s backoff before the new dial');
+  });
+
+  test('keepalive and kick pings never overlap', () async {
+    final kicks = StreamController<void>();
+    addTearDown(kicks.close);
+    final transport = _SlowPingTransport(server.remote);
+    server.transports.add(transport);
+    final l = SshHostLink(
+      config: sampleSsh,
+      loadSecrets: () async => const SshSecrets(password: 'pw'),
+      transportFactory: (_, verify) async {
+        await verify(transport.hostKey);
+        return transport;
+      },
+      connectClient: connector.call,
+      kicks: kicks.stream,
+      keepAliveInterval: const Duration(milliseconds: 10),
+      keepAliveTimeout: const Duration(milliseconds: 200),
+    );
+    links.add(l);
+    await l.open();
+    for (var i = 0; i < 5; i++) {
+      kicks.add(null);
+      await Future<void>.delayed(const Duration(milliseconds: 15));
+    }
+    expect(transport.maxConcurrent, 1);
+    expect(l.status.isConnected, isTrue);
+  });
+}
+
+class _SlowPingTransport extends FakeTransport {
+  _SlowPingTransport(super.remote);
+
+  final hostKey = const PresentedHostKey('ssh-ed25519', 'SHA256:goodkeygoodkeygoodkeygoodkeygoodkey00000');
+  int concurrent = 0;
+  int maxConcurrent = 0;
+
+  @override
+  Future<void> ping({Duration timeout = const Duration(seconds: 10)}) async {
+    concurrent++;
+    if (concurrent > maxConcurrent) maxConcurrent = concurrent;
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    concurrent--;
+  }
 }
 
 class _BlockedBootstrapTransport extends FakeTransport {
