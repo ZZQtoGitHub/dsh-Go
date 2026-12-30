@@ -1,0 +1,56 @@
+# Fork-only: inspect an existing ios-unsigned-ipa artifact without rebuilding.
+name: Inspect iOS IPA artifact (fork)
+
+on:
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: GitHub artifact id of ios-unsigned-ipa
+        required: true
+        type: string
+
+permissions:
+  actions: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Download artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARTIFACT_ID: ${{ inputs.artifact_id }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip" > /tmp/ipa.zip
+          ls -l /tmp/ipa.zip
+          mkdir -p /tmp/ipa && unzip -o -q /tmp/ipa.zip -d /tmp/ipa && ls -l /tmp/ipa
+
+      - name: Inspect Info.plist (minimum iOS version)
+        run: |
+          python3 - <<'PY'
+          import glob, os, plistlib, zipfile
+          ipa = glob.glob('/tmp/ipa/*.ipa')[0]
+          print('ipa:', ipa, os.path.getsize(ipa))
+          z = zipfile.ZipFile(ipa)
+          names = z.namelist()
+          info = plistlib.loads(z.read('Payload/Runner.app/Info.plist'))
+          for k in ('CFBundleIdentifier', 'CFBundleShortVersionString', 'CFBundleVersion', 'MinimumOSVersion'):
+              print(k, '=', info.get(k))
+          minos = info.get('MinimumOSVersion')
+          if minos == '15.0':
+              print('OK: MinimumOSVersion 15.0 (installs on iOS 15)')
+          else:
+              print(f'::warning title=iOS minimum::MinimumOSVersion is {minos} (expected 15.0)')
+          print('top-level entries:', sorted({n.split('/')[0] for n in names}))
+          fw = sorted({n.split('/')[2] for n in names if n.startswith('Payload/Runner.app/Frameworks/') and len(n.split('/')) > 3})
+          print('frameworks count:', len(fw), fw[:30])
+          exts = sorted({n.split('/')[3] for n in names if n.startswith('Payload/Runner.app/PlugIns/') and len(n.split('/')) > 3})
+          print('plugins:', exts)
+          # embedded bundle deployment targets when present
+          for n in names:
+              if n.endswith('.appex/Info.plist') or n.endswith('Widget.app/Info.plist'):
+                  d = plistlib.loads(z.read(n))
+                  print(n, 'MinimumOSVersion=', d.get('MinimumOSVersion'), 'id=', d.get('CFBundleIdentifier'))
+          PY
