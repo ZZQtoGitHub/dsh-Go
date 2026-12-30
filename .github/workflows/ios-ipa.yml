@@ -1,0 +1,68 @@
+# Fork-only wrapper: build the unsigned release IPA on a macOS runner through the
+# upstream iOS compile workflow (archive_only skips simulator smoke tests), then
+# download the artifact and check the IPA's Info.plist (minimum iOS version).
+name: iOS unsigned IPA (fork)
+
+on:
+  workflow_dispatch:
+    inputs:
+      full_tests:
+        description: Run the full simulator smoke tests as well (much slower)
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: ios-ipa-fork
+  cancel-in-progress: false
+
+jobs:
+  ios:
+    name: Build unsigned IPA
+    uses: ./.github/workflows/ios-compile.yml
+    with:
+      archive_only: ${{ !inputs.full_tests }}
+      regression_only: false
+
+  verify:
+    name: Verify IPA metadata
+    needs: ios
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Fetch IPA artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          id=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" \
+            -q '.artifacts[] | select(.name == "ios-unsigned-ipa") | .id' | head -1)
+          [ -n "$id" ] || { echo "ios-unsigned-ipa artifact not found"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > /tmp/ipa.zip
+          ls -l /tmp/ipa.zip
+          unzip -o -q /tmp/ipa.zip -d /tmp/ipa
+          ls -l /tmp/ipa
+
+      - name: Inspect Info.plist (minimum iOS version)
+        run: |
+          python3 - <<'PY'
+          import glob, os, plistlib, zipfile
+          ipa = glob.glob('/tmp/ipa/*.ipa')[0]
+          print('ipa:', ipa, os.path.getsize(ipa))
+          z = zipfile.ZipFile(ipa)
+          names = z.namelist()
+          info = plistlib.loads(z.read('Payload/Runner.app/Info.plist'))
+          for k in ('CFBundleIdentifier', 'CFBundleShortVersionString', 'CFBundleVersion', 'MinimumOSVersion'):
+              print(k, '=', info.get(k))
+          minos = info.get('MinimumOSVersion')
+          if minos == '15.0':
+              print('OK: MinimumOSVersion 15.0 (installs on iOS 15)')
+          else:
+              print(f'::warning title=iOS minimum::MinimumOSVersion is {minos} (expected 15.0)')
+          print('top-level entries:', sorted({n.split('/')[0] for n in names}))
+          print('frameworks:', sorted({n.split('/')[2] for n in names if n.startswith('Payload/Runner.app/Frameworks/') and len(n.split('/')) > 3})[:40])
+          PY
