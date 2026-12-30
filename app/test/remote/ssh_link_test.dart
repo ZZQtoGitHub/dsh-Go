@@ -60,6 +60,8 @@ void main() {
       kicks: kicks?.stream,
       keepAliveInterval: const Duration(milliseconds: 20),
       keepAliveTimeout: const Duration(milliseconds: 20),
+      keepAliveConfirmDelay: const Duration(milliseconds: 5),
+      keepAliveConfirmTimeout: const Duration(milliseconds: 20),
       isOnline: isOnline,
       offlineRetryInterval: const Duration(milliseconds: 10),
     );
@@ -538,6 +540,35 @@ void main() {
     await connected;
     expect(server.transports.length, greaterThanOrEqualTo(2));
     expect(l.status.isConnected, isTrue);
+  });
+
+  test('a first missed keepalive is confirmed before the next tick', () async {
+    final l = SshHostLink(
+      config: sampleSsh,
+      loadSecrets: () async => const SshSecrets(password: 'pw'),
+      transportFactory: server.connect,
+      connectClient: connector.call,
+      backoff: quick(),
+      // One slow interval: without the quick confirm the link would sit
+      // undetected until the next tick a full interval later.
+      keepAliveInterval: const Duration(milliseconds: 500),
+      keepAliveTimeout: const Duration(milliseconds: 20),
+      keepAliveConfirmDelay: const Duration(milliseconds: 20),
+      keepAliveConfirmTimeout: const Duration(milliseconds: 20),
+    );
+    links.add(l);
+    await l.open();
+    final reconnected = nextStatus(l, (s) => s.isConnected, what: '丢包确认后快速重连');
+    final stopwatch = Stopwatch()..start();
+    server.last.pingOk = false;
+    await reconnected.timeout(const Duration(seconds: 3));
+    stopwatch.stop();
+    expect(server.transports.length, greaterThanOrEqualTo(2));
+    expect(
+      stopwatch.elapsed,
+      lessThan(const Duration(milliseconds: 900)),
+      reason: 'the confirming probe decides before the next 500 ms tick',
+    );
   });
 
   test('a network kick skips the backoff wait', () async {

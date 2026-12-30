@@ -70,6 +70,8 @@ class SshHostLink implements HostLink {
     this.remoteEnvironment = const {},
     this.keepAliveInterval = const Duration(seconds: 15),
     this.keepAliveTimeout = const Duration(seconds: 10),
+    this.keepAliveConfirmDelay = const Duration(seconds: 2),
+    this.keepAliveConfirmTimeout = const Duration(seconds: 3),
     this.tunnelProbeTimeout = const Duration(seconds: 10),
     this.retryFirstOpen = true,
     this.isOnline,
@@ -90,6 +92,13 @@ class SshHostLink implements HostLink {
   final Map<String, String> remoteEnvironment;
   final Duration keepAliveInterval;
   final Duration keepAliveTimeout;
+
+  /// After a first missed keepalive, when to send a quick confirming probe
+  /// instead of waiting a whole [keepAliveInterval] for the next tick.
+  final Duration keepAliveConfirmDelay;
+
+  /// Timeout of that confirming probe.
+  final Duration keepAliveConfirmTimeout;
 
   /// Bounds the initial probe and subsequent forwarded channel opens.
   final Duration tunnelProbeTimeout;
@@ -120,6 +129,7 @@ class SshHostLink implements HostLink {
   DshClient? _client;
   Future<DshClient>? _opening;
   Timer? _keepAlive;
+  Timer? _confirmPing;
   int _missedPings = 0;
   Future<bool>? _pinging;
   Completer<void>? _dialAbort;
@@ -263,7 +273,9 @@ class SshHostLink implements HostLink {
       final abort = Completer<void>();
       _dialAbort = abort;
       try {
-        transport = await _transportFactory(SshConnectParams.of(_config, secrets, cancelled: abort.future), (key) async {
+        transport = await _transportFactory(SshConnectParams.of(_config, secrets, cancelled: abort.future), (
+          key,
+        ) async {
           if (_closed) return false;
           at(HostLinkStep.verifyHostKey, detail: '${key.shortType} ${key.fingerprint}');
           switch (checkHostKey(_config, key)) {
@@ -327,16 +339,17 @@ class SshHostLink implements HostLink {
         // Attach-only never runs DSH bootstrap commands or touches managed DSH state.
         endpoint = RemoteDshEndpoint(port: _config.remotePort, token: token, reused: true);
       } else {
-        endpoint = await RemoteDshBootstrap(
-          transport,
-          launchCommand: _config.launchCommand,
-          joinHive: _config.joinHive,
-          workingDirectory: _config.workingDirectory,
-          environment: remoteEnvironment,
-        ).ensureRunning(
-          forceRestart: restart,
-          onDetail: (d) => at(HostLinkStep.startDsh, detail: d),
-        );
+        endpoint =
+            await RemoteDshBootstrap(
+              transport,
+              launchCommand: _config.launchCommand,
+              joinHive: _config.joinHive,
+              workingDirectory: _config.workingDirectory,
+              environment: remoteEnvironment,
+            ).ensureRunning(
+              forceRestart: restart,
+              onDetail: (d) => at(HostLinkStep.startDsh, detail: d),
+            );
       }
       _checkOpen();
 
@@ -382,7 +395,9 @@ class SshHostLink implements HostLink {
           completed: HostLinkStep.values.toSet(),
           detail: _config.dshMode == SshDshMode.attachOnly
               ? appL10n.remoteDshAttached
-              : endpoint.reused ? appL10n.remoteDshReused : appL10n.remoteDshStarted,
+              : endpoint.reused
+              ? appL10n.remoteDshReused
+              : appL10n.remoteDshStarted,
         ),
       );
       _startKeepAlive();
@@ -433,7 +448,9 @@ class SshHostLink implements HostLink {
       );
     } on DshException catch (e) {
       throw HostLinkError(
-        HostLinkErrorKind.tunnelFailed, appL10n.remoteErrDshTunnel, detail: '$e',
+        HostLinkErrorKind.tunnelFailed,
+        appL10n.remoteErrDshTunnel,
+        detail: '$e',
         retryable: _config.dshMode == SshDshMode.managed,
       );
     }
@@ -504,6 +521,8 @@ class SshHostLink implements HostLink {
   void _teardownDsh() {
     _keepAlive?.cancel();
     _keepAlive = null;
+    _confirmPing?.cancel();
+    _confirmPing = null;
     _forwarder?.dropConnections();
   }
 
@@ -548,6 +567,8 @@ class SshHostLink implements HostLink {
 
   void _startKeepAlive() {
     _keepAlive?.cancel();
+    _confirmPing?.cancel();
+    _confirmPing = null;
     _missedPings = 0;
     _keepAlive = Timer.periodic(keepAliveInterval, (_) => unawaited(_keepAliveTick()));
   }
@@ -577,9 +598,22 @@ class SshHostLink implements HostLink {
     try {
       await transport.ping(timeout: timeout);
       _missedPings = 0;
+      _confirmPing?.cancel();
+      _confirmPing = null;
       return true;
     } catch (_) {
       _missedPings++;
+      if (_missedPings == 1 && identical(transport, _transport) && !_closed) {
+        // A single miss can be a reply stuck behind a congested uplink. Ask
+        // again a couple of seconds later: two silences in a row mean the
+        // connection is gone, without waiting for the next keepalive tick.
+        _confirmPing?.cancel();
+        _confirmPing = Timer(keepAliveConfirmDelay, () {
+          _confirmPing = null;
+          if (_closed || !_status.isConnected) return;
+          unawaited(_ping(keepAliveConfirmTimeout));
+        });
+      }
       if (_missedPings >= 2 && identical(transport, _transport)) {
         _lost(
           HostLinkError(
@@ -732,9 +766,8 @@ class SshHostLink implements HostLink {
           // Bound the wait even when a regular keepalive ping is already in
           // flight (its own timeout is longer); after a network switch the old
           // socket must not delay the decision by more than a few seconds.
-          final alive = await _ping(
-            const Duration(seconds: 5),
-          ).timeout(const Duration(seconds: 5), onTimeout: () => false);
+          final alive = await _ping(const Duration(seconds: 5))
+              .timeout(const Duration(seconds: 5), onTimeout: () => false);
           if (!alive) {
             _backoff.reset();
             _lost(
@@ -792,6 +825,8 @@ class SshHostLink implements HostLink {
     _closed = true;
     _cancelDial();
     _delay.cancel();
+    _confirmPing?.cancel();
+    _confirmPing = null;
     await _kickSub?.cancel();
     await _muxSub?.cancel();
     _teardownTransport();
