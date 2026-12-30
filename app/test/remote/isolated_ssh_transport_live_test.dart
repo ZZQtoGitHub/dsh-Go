@@ -122,6 +122,52 @@ void main() {
   );
 
   test(
+    'a timed-out run releases its channel and keeps the link usable',
+    () async {
+      final transport = await IsolatedSshTransport.connect(params, (key) => true);
+      addTearDown(transport.close);
+      // Each timeout must destroy its SSH channel. If it leaked, sshd would
+      // hit MaxSessions (10) and refuse the commands below.
+      for (var i = 0; i < 3; i++) {
+        await expectLater(
+          transport.run('sleep 30', timeout: const Duration(milliseconds: 500)),
+          throwsA(isA<HostLinkError>()),
+        );
+      }
+      await transport.ping();
+      for (var i = 0; i < 12; i++) {
+        expect((await transport.run('printf ok')).stdout, 'ok');
+      }
+    },
+    timeout: const Timeout(Duration(seconds: 60)),
+    skip: skip,
+  );
+
+  test(
+    'a command that exits on its own leaves the transport healthy',
+    () async {
+      final transport = await IsolatedSshTransport.connect(params, (key) => true);
+      addTearDown(transport.close);
+      // Nobody calls close(): the worker must still release the channel.
+      final channel = await transport.execute('printf self-exit; exit 0');
+      final out = <int>[];
+      final drained = channel.stdout.listen(out.addAll).asFuture<void>();
+      await channel.done;
+      await drained;
+      expect(utf8.decode(out), 'self-exit');
+      expect(channel.exitCode, 0);
+      await transport.ping();
+      expect((await transport.run('printf after')).stdout, 'after');
+      final second = await transport.execute('printf second; exit 1');
+      await second.done;
+      expect(second.exitCode, 1);
+      await second.close();
+    },
+    timeout: const Timeout(Duration(seconds: 60)),
+    skip: skip,
+  );
+
+  test(
     'a refused tunnel keeps its TunnelRefused type across the isolate',
     () async {
       final transport = await IsolatedSshTransport.connect(params, (_) => true);

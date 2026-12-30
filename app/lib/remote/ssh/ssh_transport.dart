@@ -546,13 +546,8 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
   @override
   Future<RemoteExecResult> run(String script, {Duration timeout = const Duration(seconds: 30)}) async {
     try {
-      if (windowsHost) return await _runInGitBash(script).timeout(timeout);
-      final result = await _client.runWithResult(loginShell(script)).timeout(timeout);
-      return RemoteExecResult(
-        result.exitCode,
-        utf8.decode(result.stdout, allowMalformed: true),
-        utf8.decode(result.stderr, allowMalformed: true),
-      );
+      if (windowsHost) return await _runInGitBash(script, timeout);
+      return await _runCollect(loginShell(script), timeout);
     } on TimeoutException {
       throw HostLinkError(
         HostLinkErrorKind.unreachable,
@@ -570,16 +565,94 @@ class DartSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlat
     }
   }
 
-  Future<RemoteExecResult> _runInGitBash(String script) async {
-    final session = await _client.execute(windowsGitBashCommand);
-    _sendScript(session, script);
-    const decoder = Utf8Decoder(allowMalformed: true);
-    final output = await Future.wait([
-      decoder.bind(session.stdout).join(),
-      decoder.bind(session.stderr).join(),
-    ], eagerError: true);
-    await session.done;
-    return RemoteExecResult(session.exitCode, output[0], output[1]);
+  /// Runs [command] and collects its output under one deadline. Unlike
+  /// `SSHClient.runWithResult`, a timeout (or any failure) destroys the
+  /// channel, so the remote command and its SSH channel do not outlive the
+  /// call until the whole connection closes.
+  Future<RemoteExecResult> _runCollect(String command, Duration timeout) async {
+    final deadline = DateTime.now().add(timeout);
+    Duration remaining() {
+      final left = deadline.difference(DateTime.now());
+      return left.isNegative ? Duration.zero : left;
+    }
+
+    var abandoned = false;
+    SSHSession? session;
+    StreamSubscription<Uint8List>? outSub;
+    StreamSubscription<Uint8List>? errSub;
+    try {
+      final opened = await _client
+          .execute(command)
+          .then((s) {
+            if (abandoned) {
+              s.channel.destroy();
+              throw TimeoutException('SSH run', timeout);
+            }
+            session = s;
+            return s;
+          })
+          .timeout(remaining(), onTimeout: () {
+            abandoned = true;
+            throw TimeoutException('SSH run', timeout);
+          });
+      final out = BytesBuilder(copy: false);
+      final err = BytesBuilder(copy: false);
+      final outDone = Completer<void>();
+      final errDone = Completer<void>();
+      outSub = opened.stdout.listen(out.add, onDone: outDone.complete, onError: outDone.completeError, cancelOnError: true);
+      errSub = opened.stderr.listen(err.add, onDone: errDone.complete, onError: errDone.completeError, cancelOnError: true);
+      await Future.wait([outDone.future, errDone.future], eagerError: true).timeout(remaining());
+      await opened.done.timeout(remaining());
+      return RemoteExecResult(
+        opened.exitCode,
+        utf8.decode(out.takeBytes(), allowMalformed: true),
+        utf8.decode(err.takeBytes(), allowMalformed: true),
+      );
+    } catch (_) {
+      abandoned = true;
+      unawaited(outSub?.cancel());
+      unawaited(errSub?.cancel());
+      session?.channel.destroy();
+      rethrow;
+    }
+  }
+
+  Future<RemoteExecResult> _runInGitBash(String script, Duration timeout) async {
+    final deadline = DateTime.now().add(timeout);
+    Duration remaining() {
+      final left = deadline.difference(DateTime.now());
+      return left.isNegative ? Duration.zero : left;
+    }
+
+    var abandoned = false;
+    SSHSession? session;
+    try {
+      session = await _client
+          .execute(windowsGitBashCommand)
+          .then((s) {
+            if (abandoned) {
+              s.channel.destroy();
+              throw TimeoutException('SSH run', timeout);
+            }
+            return s;
+          })
+          .timeout(remaining(), onTimeout: () {
+            abandoned = true;
+            throw TimeoutException('SSH run', timeout);
+          });
+      _sendScript(session, script);
+      const decoder = Utf8Decoder(allowMalformed: true);
+      final output = await Future.wait([
+        decoder.bind(session.stdout).join(),
+        decoder.bind(session.stderr).join(),
+      ], eagerError: true).timeout(remaining());
+      await session.done.timeout(remaining());
+      return RemoteExecResult(session.exitCode, output[0], output[1]);
+    } catch (_) {
+      abandoned = true;
+      session?.channel.destroy();
+      rethrow;
+    }
   }
 
   /// [windowsGitBashCommand] reads its script from stdin up to EOF.

@@ -316,6 +316,12 @@ class IsolatedSshTransport implements SshTransport, RemoteBootstrapShell, Remote
     for (final exec in _execs.values.toList()) {
       exec._closeFromTransport();
     }
+    // Callers still awaiting a reply must not hang forever: the worker is
+    // about to be killed and no reply can arrive any more.
+    final failure = StateError('SSH transport closed');
+    for (final completer in [..._pending.values]) {
+      if (!completer.isCompleted) completer.completeError(failure, StackTrace.empty);
+    }
     _pending.clear();
     _maybeDispose();
   }
@@ -626,14 +632,17 @@ class _IsolatedExecChannel implements SshExecChannel {
   void _finish(int? exitCode, String? exitSignal) {
     _exitCode = exitCode;
     _exitSignal = exitSignal;
+    _owner._execs.remove(_id);
     if (!_done.isCompleted) _done.complete();
   }
 
   void _finishError(Object error) {
+    _owner._execs.remove(_id);
     if (!_done.isCompleted) _done.completeError(error);
   }
 
   void _closeFromTransport() {
+    _owner._execs.remove(_id);
     if (!_out.isClosed) unawaited(_out.close());
     if (!_err.isClosed) unawaited(_err.close());
     if (!_done.isCompleted) _done.complete();
@@ -955,7 +964,23 @@ class _SshWorker {
     final host = msg[2] as String;
     final port = msg[3] as int;
     try {
-      final channel = await _need().openTunnel(host, port);
+      // Backstop for callers that do not bound the open themselves: a
+      // half-open connection must not leave the request pending forever.
+      // A channel that arrives after the deadline is destroyed, not leaked.
+      var abandoned = false;
+      final channel = await _need()
+          .openTunnel(host, port)
+          .then((opened) {
+            if (abandoned) {
+              opened.destroy();
+              throw TimeoutException('SSH tunnel open', const Duration(seconds: 30));
+            }
+            return opened;
+          })
+          .timeout(const Duration(seconds: 30), onTimeout: () {
+            abandoned = true;
+            throw TimeoutException('SSH tunnel open', const Duration(seconds: 30));
+          });
       final id = _nextChannel++;
       _tunnels[id] = channel;
       final sender = _ChunkSender((data) {
@@ -1067,16 +1092,31 @@ class _SshWorker {
         out: _WorkerStream(_FlowControlledSub(outSub), outSender),
         err: _WorkerStream(_FlowControlledSub(errSub), errSender),
       );
+      // A command that exits on its own (nobody calls close()) must not keep
+      // its channel, subscriptions and coalescing buffers alive in the maps.
+      void finishExec() {
+        final streams = _execStreams.remove(id);
+        if (streams != null) {
+          streams.out.sender.flush();
+          streams.err.sender.flush();
+          streams.out.dispose();
+          streams.err.dispose();
+        }
+        _execs.remove(id);
+      }
+
       channel.done.then(
         (_) {
           outSender.flush();
           errSender.flush();
           _main.send(<Object?>[_evExecDone, id, channel.exitCode, channel.exitSignal]);
+          finishExec();
         },
         onError: (Object error, StackTrace stack) {
           outSender.flush();
           errSender.flush();
           _main.send(<Object?>[_evExecDoneError, id, _packFailure(error)]);
+          finishExec();
         },
       );
       _reply(reqId, id);

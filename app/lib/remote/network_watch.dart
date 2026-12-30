@@ -50,7 +50,8 @@ Stream<void> networkKicks() {
 Future<bool> deviceOnline() async {
   try {
     final results = await Connectivity().checkConnectivity();
-    if (results.isEmpty) return false;
+    // An empty answer means "unknown", not "offline": never stall a dial on it.
+    if (results.isEmpty) return true;
     return results.any((r) => r != ConnectivityResult.none);
   } catch (_) {
     return true;

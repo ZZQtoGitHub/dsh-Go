@@ -39,22 +39,61 @@ class LocalForwarder {
       socket.destroy();
       return;
     }
-    socket.setOption(SocketOption.tcpNoDelay, true);
+    try {
+      socket.setOption(SocketOption.tcpNoDelay, true);
+    } catch (_) {
+      // Optional socket option.
+    }
     _pending.add(socket);
+    // Watch the socket while its channel is being opened: a client that gives
+    // up during a reconnect must not leave a tunnel (or a pending slot) behind.
+    // The subscription is handed to the pair afterwards — cancelling it would
+    // close the socket — and anything sent before the channel exists is kept
+    // and written first.
+    final early = <List<int>>[];
+    var attached = false;
+    _Pair? pair;
+    final watcher = socket.listen(
+      (bytes) {
+        if (!attached) {
+          early.add(bytes);
+          return;
+        }
+        pair!.forward(bytes);
+      },
+      onDone: () {
+        if (!attached) {
+          if (_pending.remove(socket)) socket.destroy();
+        } else {
+          pair!.remoteDone();
+        }
+      },
+      onError: (_) {
+        if (!attached) {
+          if (_pending.remove(socket)) socket.destroy();
+        } else {
+          pair!.destroy();
+        }
+      },
+      cancelOnError: true,
+    );
     final TunnelChannel channel;
     try {
       channel = await _open();
     } catch (_) {
       _pending.remove(socket);
+      unawaited(watcher.cancel());
       socket.destroy();
       return;
     }
     if (!_pending.remove(socket) || _closed) {
+      unawaited(watcher.cancel());
       channel.destroy();
       socket.destroy();
       return;
     }
-    final pair = _Pair(socket, channel, onDone: (p) => _pairs.remove(p));
+    pair = _Pair(socket, channel, watcher, early, onDone: (p) => _pairs.remove(p));
+    attached = true;
     _pairs.add(pair);
     pair.start();
   }
@@ -62,7 +101,9 @@ class LocalForwarder {
   /// Cuts every open connection (SSH is gone; let clients notice now rather
   /// than at their next write).
   void dropConnections() {
-    for (final socket in _pending) {
+    // Destroying a socket can synchronously run its watcher, which removes it
+    // from _pending; iterate over a copy.
+    for (final socket in [..._pending]) {
       socket.destroy();
     }
     _pending.clear();
@@ -81,44 +122,74 @@ class LocalForwarder {
 }
 
 class _Pair {
-  _Pair(this.socket, this.channel, {required this.onDone});
+  _Pair(this.socket, this.channel, this._up, this._early, {required this.onDone});
 
   final Socket socket;
   final TunnelChannel channel;
+  final StreamSubscription<List<int>> _up;
+
+  /// Bytes the client sent before its channel existed; written first.
+  final List<List<int>> _early;
   final void Function(_Pair) onDone;
-  StreamSubscription<List<int>>? _up;
   bool _done = false;
+  bool _pumping = false;
+  bool _endAfterPump = false;
 
   void start() {
-    _up = socket.listen(
-      (bytes) {
-        // Do not read the next TCP chunk until the gateway has credit for this one.
-        _up!.pause(channel.write(bytes).catchError((_) => destroy()));
-      },
-      onDone: () => unawaited(channel.end().catchError((_) => destroy())),
-      onError: (_) => destroy(),
-      cancelOnError: true,
-    );
     // addStream pauses the channel stream whenever the local socket cannot
     // accept more bytes, so the flow-control pause propagates back through the
     // SSH isolate to the remote server instead of buffering without limit.
     unawaited(
-      socket.addStream(channel.stream).then(
-        (_) async {
-          try {
-            await socket.flush();
-          } catch (_) {}
-          destroy();
-        },
-        onError: (Object _) => destroy(),
-      ),
+      socket.addStream(channel.stream).then((_) async {
+        try {
+          await socket.flush();
+        } catch (_) {}
+        destroy();
+      }, onError: (Object _) => destroy()),
     );
+    unawaited(_pumpEarly());
+  }
+
+  Future<void> _pumpEarly() async {
+    // Hold live delivery while replaying so bytes keep their order.
+    _pumping = true;
+    _up.pause();
+    for (final bytes in _early) {
+      try {
+        await channel.write(bytes);
+      } catch (_) {
+        destroy();
+        return;
+      }
+    }
+    _early.clear();
+    _pumping = false;
+    if (_done) return;
+    if (_endAfterPump) {
+      remoteDone();
+      return;
+    }
+    _up.resume();
+  }
+
+  /// A live chunk from the client: do not read the next one until the gateway
+  /// has credit for this one.
+  void forward(List<int> bytes) {
+    _up.pause(channel.write(bytes).catchError((_) => destroy()));
+  }
+
+  void remoteDone() {
+    if (_pumping) {
+      _endAfterPump = true;
+      return;
+    }
+    unawaited(channel.end().catchError((_) => destroy()));
   }
 
   void destroy() {
     if (_done) return;
     _done = true;
-    unawaited(_up?.cancel());
+    unawaited(_up.cancel());
     try {
       channel.destroy();
     } catch (_) {}

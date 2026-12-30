@@ -135,8 +135,24 @@ OUT=\$(cd "\$H" && "\$NODE" "\$H/host/versions/$hash/bin/dsh-go-agents.js" unins
 
   Future<TunnelChannel> _open() async {
     final transport = await _transport();
+    // Bound the open: on a half-open SSH connection the channel-open request
+    // would otherwise hang forever and hold the local socket in the forwarder.
+    // A channel that arrives after the deadline is destroyed, not leaked.
+    var abandoned = false;
     try {
-      return await transport.openTunnel('127.0.0.1', _port!);
+      return await transport
+          .openTunnel('127.0.0.1', _port!)
+          .then((channel) {
+            if (abandoned) {
+              channel.destroy();
+              throw TimeoutException('agent host tunnel', const Duration(seconds: 15));
+            }
+            return channel;
+          })
+          .timeout(const Duration(seconds: 15), onTimeout: () {
+            abandoned = true;
+            throw TimeoutException('agent host tunnel', const Duration(seconds: 15));
+          });
     } on TunnelRefused {
       _connection = null;
       rethrow;

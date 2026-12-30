@@ -54,6 +54,26 @@ void main() {
     });
   }
 
+  test('a client that disconnects while its channel opens is dropped, and the late channel destroyed', () async {
+    final entered = Completer<void>();
+    final release = Completer<TunnelChannel>();
+    final forwarder = await LocalForwarder.bind(() {
+      entered.complete();
+      return release.future;
+    });
+    addTearDown(forwarder.close);
+    final socket = await Socket.connect('127.0.0.1', forwarder.port);
+    await entered.future;
+    socket.destroy();
+    // Let the forwarder notice the dead client before the channel arrives.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    final channel = FakeChannel();
+    release.complete(channel);
+    await Future<void>.delayed(Duration.zero);
+    expect(channel.destroyed, isTrue);
+    expect(forwarder.activeConnections, 0);
+  });
+
   test('forwarded channel-open has a deadline and disposes its late success', () async {
     final transport = HeldForward(FakeRemote()..pid = 500);
     final connector = FakeConnector();
