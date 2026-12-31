@@ -6,6 +6,11 @@ name: iOS unsigned IPA (fork)
 on:
   workflow_dispatch:
     inputs:
+      runner:
+        description: macOS runner label (macos-26, macos-26-intel, ...)
+        required: false
+        default: macos-26
+        type: string
       full_tests:
         description: Run the full simulator smoke tests as well (much slower)
         required: false
@@ -25,6 +30,7 @@ jobs:
     name: Build unsigned IPA
     uses: ./.github/workflows/ios-compile.yml
     with:
+      runner: ${{ inputs.runner || 'macos-26' }}
       archive_only: ${{ !inputs.full_tests }}
       regression_only: false
 
