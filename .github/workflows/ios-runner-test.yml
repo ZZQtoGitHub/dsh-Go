@@ -1,0 +1,8 @@
+name: Runner probe
+on:
+  workflow_dispatch:
+jobs:
+  probe:
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    steps:
+      - run: uname -m; xcodebuild -version; ls -d /Applications/Xcode_26.6.app
