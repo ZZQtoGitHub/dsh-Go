@@ -582,26 +582,34 @@ class SshHostLink implements HostLink {
 
   /// One probe at a time: a network kick and a keepalive tick racing each
   /// other must not be able to double-count the same silence as two misses.
+  ///
+  /// The in-flight slot is cleared synchronously when the transport fails
+  /// without returning a future (a fake or a pre-closed link), so a second
+  /// tick still starts its own probe.
   Future<bool> _ping(Duration timeout) {
     final running = _pinging;
     if (running != null) return running;
-    final probe = _probe(timeout);
+    final completer = Completer<bool>();
+    final probe = completer.future;
     _pinging = probe;
-    return probe.whenComplete(() {
+    void finish(bool ok) {
       if (identical(_pinging, probe)) _pinging = null;
-    });
-  }
+      if (!completer.isCompleted) completer.complete(ok);
+    }
 
-  Future<bool> _probe(Duration timeout) async {
     final transport = _transport;
-    if (transport == null || _closed) return false;
-    try {
-      await transport.ping(timeout: timeout);
+    if (transport == null || _closed) {
+      finish(false);
+      return probe;
+    }
+    void onReply() {
       _missedPings = 0;
       _confirmPing?.cancel();
       _confirmPing = null;
-      return true;
-    } catch (_) {
+      finish(true);
+    }
+
+    void onMiss() {
       _missedPings++;
       if (_missedPings == 1 && identical(transport, _transport) && !_closed) {
         // A single miss can be a reply stuck behind a congested uplink. Ask
@@ -624,8 +632,15 @@ class SshHostLink implements HostLink {
           ),
         );
       }
-      return false;
+      finish(false);
     }
+
+    try {
+      transport.ping(timeout: timeout).then((_) => onReply(), onError: (Object _) => onMiss());
+    } catch (_) {
+      onMiss();
+    }
+    return probe;
   }
 
   void _lost(HostLinkError reason) {
