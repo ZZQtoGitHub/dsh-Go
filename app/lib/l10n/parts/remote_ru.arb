@@ -560,5 +560,65 @@
   "remoteRemoveHostBody": "Это отзовёт авторизацию между этим устройством и хостом, не затрагивая другие устройства аккаунта. Позже можно снова выполнить сопряжение или вход.",
   "remoteHostRemoved": "Хост «{name}» удалён",
   "remoteErrRemoveHostUnsupported": "Этот сервер пока не поддерживает прямое удаление хостов. Управляйте ими в веб-консоли.",
-  "remoteOpenConsoleShort": "Веб-консоль"
+  "remoteOpenConsoleShort": "Веб-консоль",
+  "remoteSocks5Title": "Прокси SOCKS5",
+  "remoteSocks5Help": "Маршрутизировать SSH-подключение через прокси SOCKS5. Полезно, если хост доступен только из сети прокси. Оставьте выключенным для прямого подключения.",
+  "remoteSocks5Enable": "Использовать прокси SOCKS5",
+  "remoteSocks5ProxyHost": "Адрес прокси",
+  "remoteSocks5ProxyPort": "Порт прокси",
+  "remoteSocks5ProxyUser": "Имя пользователя прокси",
+  "remoteSocks5ProxyPassword": "Пароль прокси",
+  "remoteSocks5OptionalAuth": "Если прокси не требует аутентификации, оставьте имя пользователя и пароль пустыми. Пароль хранится только в защищённом хранилище этого устройства.",
+  "remoteSocks5HostRequired": "Укажите адрес прокси (IP или имя хоста)",
+  "remoteErrProxyUnreachable": "Не удаётся подключиться к прокси SOCKS5 {proxy}",
+  "@remoteErrProxyUnreachable": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyTimeout": "Превышено время подключения к прокси SOCKS5 {proxy}",
+  "@remoteErrProxyTimeout": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyAuthMethod": "Прокси SOCKS5 {proxy} требует неподдерживаемый способ аутентификации",
+  "@remoteErrProxyAuthMethod": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyAuthRejected": "Прокси SOCKS5 {proxy} отклонил имя пользователя или пароль",
+  "@remoteErrProxyAuthRejected": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyConnectRejected": "Прокси SOCKS5 {proxy} не смог подключиться к цели {target}",
+  "@remoteErrProxyConnectRejected": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyProtocol": "Прокси SOCKS5 {proxy} вернул недействительное рукопожатие",
+  "@remoteErrProxyProtocol": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  }
 }

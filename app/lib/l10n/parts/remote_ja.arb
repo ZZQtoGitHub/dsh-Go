@@ -560,5 +560,65 @@
   "remoteRemoveHostBody": "この端末とホスト間の接続許可を解除します。アカウント内の他の端末には影響しません。再接続する場合は再度ペアリングまたはログインしてください。",
   "remoteHostRemoved": "「{name}」を削除しました",
   "remoteErrRemoveHostUnsupported": "このサーバーはホストの直接削除にまだ対応していません。Web コンソールで管理してください。",
-  "remoteOpenConsoleShort": "Web コンソール"
+  "remoteOpenConsoleShort": "Web コンソール",
+  "remoteSocks5Title": "SOCKS5 プロキシ",
+  "remoteSocks5Help": "SSH 接続を SOCKS5 プロキシ経由で行います。ホストがプロキシのネットワークからしか到達できない場合に便利です。直接接続する場合はオフのままにします。",
+  "remoteSocks5Enable": "SOCKS5 プロキシを使う",
+  "remoteSocks5ProxyHost": "プロキシのアドレス",
+  "remoteSocks5ProxyPort": "プロキシポート",
+  "remoteSocks5ProxyUser": "プロキシユーザー名",
+  "remoteSocks5ProxyPassword": "プロキシパスワード",
+  "remoteSocks5OptionalAuth": "プロキシに認証が不要な場合はユーザー名とパスワードを空にします。パスワードはこの端末の安全なストレージにのみ保存されます。",
+  "remoteSocks5HostRequired": "プロキシのアドレス（IP またはホスト名）を入力してください",
+  "remoteErrProxyUnreachable": "SOCKS5 プロキシ {proxy} に接続できません",
+  "@remoteErrProxyUnreachable": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyTimeout": "SOCKS5 プロキシ {proxy} の接続がタイムアウトしました",
+  "@remoteErrProxyTimeout": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyAuthMethod": "SOCKS5 プロキシ {proxy} が要求する認証方式はサポートされていません",
+  "@remoteErrProxyAuthMethod": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyAuthRejected": "SOCKS5 プロキシ {proxy} がユーザー名またはパスワードを拒否しました",
+  "@remoteErrProxyAuthRejected": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyConnectRejected": "SOCKS5 プロキシ {proxy} は {target} に接続できませんでした",
+  "@remoteErrProxyConnectRejected": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyProtocol": "SOCKS5 プロキシ {proxy} のハンドシェイクが無効です",
+  "@remoteErrProxyProtocol": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  }
 }

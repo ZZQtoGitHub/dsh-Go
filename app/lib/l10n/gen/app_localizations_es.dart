@@ -25963,31 +25963,33 @@ class L10nEs extends L10n {
       'Activada por defecto; negocia compresión tras autenticar y vuelve a modo sin compresión si el servidor no la admite.';
 
   @override
-  String get remoteSocks5Title => 'SOCKS5 代理';
+  String get remoteSocks5Title => 'Proxy SOCKS5';
 
   @override
-  String get remoteSocks5Help => '让 SSH 连接先经过 SOCKS5 代理。适合主机只能从代理所在网络访问的情况；不走代理时留空。';
+  String get remoteSocks5Help =>
+      'Enruta la conexión SSH a través de un proxy SOCKS5. Útil cuando el host solo es accesible desde la red del proxy. Déjalo desactivado para conectar directamente.';
 
   @override
-  String get remoteSocks5Enable => '使用 SOCKS5 代理';
+  String get remoteSocks5Enable => 'Usar un proxy SOCKS5';
 
   @override
-  String get remoteSocks5ProxyHost => '代理地址';
+  String get remoteSocks5ProxyHost => 'Dirección del proxy';
 
   @override
-  String get remoteSocks5ProxyPort => '代理端口';
+  String get remoteSocks5ProxyPort => 'Puerto del proxy';
 
   @override
-  String get remoteSocks5ProxyUser => '代理用户名';
+  String get remoteSocks5ProxyUser => 'Usuario del proxy';
 
   @override
-  String get remoteSocks5ProxyPassword => '代理密码';
+  String get remoteSocks5ProxyPassword => 'Contraseña del proxy';
 
   @override
-  String get remoteSocks5OptionalAuth => '代理不需要认证时，用户名与密码留空。密码仅保存在本机安全存储。';
+  String get remoteSocks5OptionalAuth =>
+      'Deja el usuario y la contraseña vacíos si el proxy no requiere autenticación. La contraseña se guarda solo en el almacenamiento seguro de este teléfono.';
 
   @override
-  String get remoteSocks5HostRequired => '填写代理地址（IP 或域名）';
+  String get remoteSocks5HostRequired => 'Introduce la dirección del proxy (IP o nombre de host)';
 
   @override
   String get remoteRestartManaged => 'Reiniciar DSH gestionado';
@@ -26220,32 +26222,32 @@ class L10nEs extends L10n {
 
   @override
   String remoteErrProxyUnreachable(String proxy) {
-    return '连不上 SOCKS5 代理 $proxy';
+    return 'No se puede conectar al proxy SOCKS5 $proxy';
   }
 
   @override
   String remoteErrProxyTimeout(String proxy) {
-    return 'SOCKS5 代理 $proxy 连接超时';
+    return 'Se agotó el tiempo de conexión al proxy SOCKS5 $proxy';
   }
 
   @override
   String remoteErrProxyAuthMethod(String proxy) {
-    return 'SOCKS5 代理 $proxy 要求的认证方式不受支持';
+    return 'El proxy SOCKS5 $proxy requiere un método de autenticación no compatible';
   }
 
   @override
   String remoteErrProxyAuthRejected(String proxy) {
-    return 'SOCKS5 代理 $proxy 拒绝了代理用户名或密码';
+    return 'El proxy SOCKS5 $proxy rechazó el usuario o la contraseña';
   }
 
   @override
   String remoteErrProxyConnectRejected(String proxy, String target) {
-    return 'SOCKS5 代理 $proxy 无法连接到目标 $target';
+    return 'El proxy SOCKS5 $proxy no pudo conectar con el destino $target';
   }
 
   @override
   String remoteErrProxyProtocol(String proxy) {
-    return 'SOCKS5 代理 $proxy 的握手无效';
+    return 'El proxy SOCKS5 $proxy devolvió un handshake no válido';
   }
 
   @override

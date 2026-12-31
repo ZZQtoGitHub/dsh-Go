@@ -560,5 +560,65 @@
   "remoteRemoveHostBody": "Esto revoca la autorización entre este dispositivo y el host sin afectar a otros dispositivos de tu cuenta. Podrás volver a emparejar o iniciar sesión más adelante.",
   "remoteHostRemoved": "Se quitó «{name}»",
   "remoteErrRemoveHostUnsupported": "Este servidor aún no admite quitar hosts directamente. Adminístralo en la consola web.",
-  "remoteOpenConsoleShort": "Consola web"
+  "remoteOpenConsoleShort": "Consola web",
+  "remoteSocks5Title": "Proxy SOCKS5",
+  "remoteSocks5Help": "Enruta la conexión SSH a través de un proxy SOCKS5. Útil cuando el host solo es accesible desde la red del proxy. Déjalo desactivado para conectar directamente.",
+  "remoteSocks5Enable": "Usar un proxy SOCKS5",
+  "remoteSocks5ProxyHost": "Dirección del proxy",
+  "remoteSocks5ProxyPort": "Puerto del proxy",
+  "remoteSocks5ProxyUser": "Usuario del proxy",
+  "remoteSocks5ProxyPassword": "Contraseña del proxy",
+  "remoteSocks5OptionalAuth": "Deja el usuario y la contraseña vacíos si el proxy no requiere autenticación. La contraseña se guarda solo en el almacenamiento seguro de este teléfono.",
+  "remoteSocks5HostRequired": "Introduce la dirección del proxy (IP o nombre de host)",
+  "remoteErrProxyUnreachable": "No se puede conectar al proxy SOCKS5 {proxy}",
+  "@remoteErrProxyUnreachable": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyTimeout": "Se agotó el tiempo de conexión al proxy SOCKS5 {proxy}",
+  "@remoteErrProxyTimeout": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyAuthMethod": "El proxy SOCKS5 {proxy} requiere un método de autenticación no compatible",
+  "@remoteErrProxyAuthMethod": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyAuthRejected": "El proxy SOCKS5 {proxy} rechazó el usuario o la contraseña",
+  "@remoteErrProxyAuthRejected": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyConnectRejected": "El proxy SOCKS5 {proxy} no pudo conectar con el destino {target}",
+  "@remoteErrProxyConnectRejected": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyProtocol": "El proxy SOCKS5 {proxy} devolvió un handshake no válido",
+  "@remoteErrProxyProtocol": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -24600,31 +24600,31 @@ class L10nJa extends L10n {
   String get remoteSshCompressionHelp => 'デフォルトでオンです。認証後に圧縮をネゴシエーションし、サーバー非対応時は自動で非圧縮にフォールバックします。';
 
   @override
-  String get remoteSocks5Title => 'SOCKS5 代理';
+  String get remoteSocks5Title => 'SOCKS5 プロキシ';
 
   @override
-  String get remoteSocks5Help => '让 SSH 连接先经过 SOCKS5 代理。适合主机只能从代理所在网络访问的情况；不走代理时留空。';
+  String get remoteSocks5Help => 'SSH 接続を SOCKS5 プロキシ経由で行います。ホストがプロキシのネットワークからしか到達できない場合に便利です。直接接続する場合はオフのままにします。';
 
   @override
-  String get remoteSocks5Enable => '使用 SOCKS5 代理';
+  String get remoteSocks5Enable => 'SOCKS5 プロキシを使う';
 
   @override
-  String get remoteSocks5ProxyHost => '代理地址';
+  String get remoteSocks5ProxyHost => 'プロキシのアドレス';
 
   @override
-  String get remoteSocks5ProxyPort => '代理端口';
+  String get remoteSocks5ProxyPort => 'プロキシポート';
 
   @override
-  String get remoteSocks5ProxyUser => '代理用户名';
+  String get remoteSocks5ProxyUser => 'プロキシユーザー名';
 
   @override
-  String get remoteSocks5ProxyPassword => '代理密码';
+  String get remoteSocks5ProxyPassword => 'プロキシパスワード';
 
   @override
-  String get remoteSocks5OptionalAuth => '代理不需要认证时，用户名与密码留空。密码仅保存在本机安全存储。';
+  String get remoteSocks5OptionalAuth => 'プロキシに認証が不要な場合はユーザー名とパスワードを空にします。パスワードはこの端末の安全なストレージにのみ保存されます。';
 
   @override
-  String get remoteSocks5HostRequired => '填写代理地址（IP 或域名）';
+  String get remoteSocks5HostRequired => 'プロキシのアドレス（IP またはホスト名）を入力してください';
 
   @override
   String get remoteRestartManaged => 'マネージド DSH を再起動';
@@ -24850,32 +24850,32 @@ class L10nJa extends L10n {
 
   @override
   String remoteErrProxyUnreachable(String proxy) {
-    return '连不上 SOCKS5 代理 $proxy';
+    return 'SOCKS5 プロキシ $proxy に接続できません';
   }
 
   @override
   String remoteErrProxyTimeout(String proxy) {
-    return 'SOCKS5 代理 $proxy 连接超时';
+    return 'SOCKS5 プロキシ $proxy の接続がタイムアウトしました';
   }
 
   @override
   String remoteErrProxyAuthMethod(String proxy) {
-    return 'SOCKS5 代理 $proxy 要求的认证方式不受支持';
+    return 'SOCKS5 プロキシ $proxy が要求する認証方式はサポートされていません';
   }
 
   @override
   String remoteErrProxyAuthRejected(String proxy) {
-    return 'SOCKS5 代理 $proxy 拒绝了代理用户名或密码';
+    return 'SOCKS5 プロキシ $proxy がユーザー名またはパスワードを拒否しました';
   }
 
   @override
   String remoteErrProxyConnectRejected(String proxy, String target) {
-    return 'SOCKS5 代理 $proxy 无法连接到目标 $target';
+    return 'SOCKS5 プロキシ $proxy は $target に接続できませんでした';
   }
 
   @override
   String remoteErrProxyProtocol(String proxy) {
-    return 'SOCKS5 代理 $proxy 的握手无效';
+    return 'SOCKS5 プロキシ $proxy のハンドシェイクが無効です';
   }
 
   @override

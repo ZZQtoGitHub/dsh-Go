@@ -560,5 +560,65 @@
   "remoteRemoveHostBody": "이 기기와 호스트 간의 연결 권한을 해제합니다. 계정의 다른 기기에는 영향을 주지 않습니다. 다시 연결하려면 재페어링하거나 로그인하세요.",
   "remoteHostRemoved": "‘{name}’을(를) 제거했습니다",
   "remoteErrRemoveHostUnsupported": "이 서버는 아직 호스트 직접 제거를 지원하지 않습니다. 웹 콘솔에서 관리해 주세요.",
-  "remoteOpenConsoleShort": "웹 콘솔"
+  "remoteOpenConsoleShort": "웹 콘솔",
+  "remoteSocks5Title": "SOCKS5 프록시",
+  "remoteSocks5Help": "SSH 연결을 SOCKS5 프록시를 통해 라우팅합니다. 호스트에 프록시 네트워크에서만 접근할 수 있을 때 유용합니다. 직접 연결하려면 끕니다.",
+  "remoteSocks5Enable": "SOCKS5 프록시 사용",
+  "remoteSocks5ProxyHost": "프록시 주소",
+  "remoteSocks5ProxyPort": "프록시 포트",
+  "remoteSocks5ProxyUser": "프록시 사용자 이름",
+  "remoteSocks5ProxyPassword": "프록시 비밀번호",
+  "remoteSocks5OptionalAuth": "프록시에 인증이 필요 없으면 사용자 이름과 비밀번호를 비워 두세요. 비밀번호는 이 기기의 보안 저장소에만 보관됩니다.",
+  "remoteSocks5HostRequired": "프록시 주소(IP 또는 호스트 이름)를 입력하세요",
+  "remoteErrProxyUnreachable": "SOCKS5 프록시 {proxy}에 연결할 수 없습니다",
+  "@remoteErrProxyUnreachable": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyTimeout": "SOCKS5 프록시 {proxy} 연결 시간이 초과되었습니다",
+  "@remoteErrProxyTimeout": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyAuthMethod": "SOCKS5 프록시 {proxy}에서 요구하는 인증 방식은 지원되지 않습니다",
+  "@remoteErrProxyAuthMethod": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyAuthRejected": "SOCKS5 프록시 {proxy}이(가) 사용자 이름 또는 비밀번호를 거부했습니다",
+  "@remoteErrProxyAuthRejected": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyConnectRejected": "SOCKS5 프록시 {proxy}이(가) 대상 {target}에 연결하지 못했습니다",
+  "@remoteErrProxyConnectRejected": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "remoteErrProxyProtocol": "SOCKS5 프록시 {proxy}의 핸드셰이크가 잘못되었습니다",
+  "@remoteErrProxyProtocol": {
+    "placeholders": {
+      "proxy": {
+        "type": "String"
+      }
+    }
+  }
 }

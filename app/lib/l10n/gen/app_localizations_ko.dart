@@ -24642,31 +24642,31 @@ class L10nKo extends L10n {
   String get remoteSshCompressionHelp => '기본으로 켜져 있어요. 인증 후 압축을 협상하며, 서버가 지원하지 않으면 자동으로 비압축으로 전환해요.';
 
   @override
-  String get remoteSocks5Title => 'SOCKS5 代理';
+  String get remoteSocks5Title => 'SOCKS5 프록시';
 
   @override
-  String get remoteSocks5Help => '让 SSH 连接先经过 SOCKS5 代理。适合主机只能从代理所在网络访问的情况；不走代理时留空。';
+  String get remoteSocks5Help => 'SSH 연결을 SOCKS5 프록시를 통해 라우팅합니다. 호스트에 프록시 네트워크에서만 접근할 수 있을 때 유용합니다. 직접 연결하려면 끕니다.';
 
   @override
-  String get remoteSocks5Enable => '使用 SOCKS5 代理';
+  String get remoteSocks5Enable => 'SOCKS5 프록시 사용';
 
   @override
-  String get remoteSocks5ProxyHost => '代理地址';
+  String get remoteSocks5ProxyHost => '프록시 주소';
 
   @override
-  String get remoteSocks5ProxyPort => '代理端口';
+  String get remoteSocks5ProxyPort => '프록시 포트';
 
   @override
-  String get remoteSocks5ProxyUser => '代理用户名';
+  String get remoteSocks5ProxyUser => '프록시 사용자 이름';
 
   @override
-  String get remoteSocks5ProxyPassword => '代理密码';
+  String get remoteSocks5ProxyPassword => '프록시 비밀번호';
 
   @override
-  String get remoteSocks5OptionalAuth => '代理不需要认证时，用户名与密码留空。密码仅保存在本机安全存储。';
+  String get remoteSocks5OptionalAuth => '프록시에 인증이 필요 없으면 사용자 이름과 비밀번호를 비워 두세요. 비밀번호는 이 기기의 보안 저장소에만 보관됩니다.';
 
   @override
-  String get remoteSocks5HostRequired => '填写代理地址（IP 或域名）';
+  String get remoteSocks5HostRequired => '프록시 주소(IP 또는 호스트 이름)를 입력하세요';
 
   @override
   String get remoteRestartManaged => '관리형 DSH 재시작';
@@ -24892,32 +24892,32 @@ class L10nKo extends L10n {
 
   @override
   String remoteErrProxyUnreachable(String proxy) {
-    return '连不上 SOCKS5 代理 $proxy';
+    return 'SOCKS5 프록시 $proxy에 연결할 수 없습니다';
   }
 
   @override
   String remoteErrProxyTimeout(String proxy) {
-    return 'SOCKS5 代理 $proxy 连接超时';
+    return 'SOCKS5 프록시 $proxy 연결 시간이 초과되었습니다';
   }
 
   @override
   String remoteErrProxyAuthMethod(String proxy) {
-    return 'SOCKS5 代理 $proxy 要求的认证方式不受支持';
+    return 'SOCKS5 프록시 $proxy에서 요구하는 인증 방식은 지원되지 않습니다';
   }
 
   @override
   String remoteErrProxyAuthRejected(String proxy) {
-    return 'SOCKS5 代理 $proxy 拒绝了代理用户名或密码';
+    return 'SOCKS5 프록시 $proxy이(가) 사용자 이름 또는 비밀번호를 거부했습니다';
   }
 
   @override
   String remoteErrProxyConnectRejected(String proxy, String target) {
-    return 'SOCKS5 代理 $proxy 无法连接到目标 $target';
+    return 'SOCKS5 프록시 $proxy이(가) 대상 $target에 연결하지 못했습니다';
   }
 
   @override
   String remoteErrProxyProtocol(String proxy) {
-    return 'SOCKS5 代理 $proxy 的握手无效';
+    return 'SOCKS5 프록시 $proxy의 핸드셰이크가 잘못되었습니다';
   }
 
   @override
