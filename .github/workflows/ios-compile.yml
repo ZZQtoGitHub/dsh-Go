@@ -239,6 +239,13 @@ jobs:
             app/ios/Engine/build/iphonesimulator/DshRequireBuiltin.framework
 
       - name: Install the iSH build tools
+        timeout-minutes: 15
+        env:
+          # Cold runners (e.g. macos-26-intel) can stall for half an hour in
+          # brew's auto-update; the pinned formulae do not need a fresh tap.
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_ENV_HINTS: "1"
         run: |
           # Homebrew ships ld.lld in its own formula now, not with llvm.
           brew install llvm lld
