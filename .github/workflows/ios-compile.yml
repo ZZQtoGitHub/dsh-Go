@@ -69,6 +69,7 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       FLUTTER_VERSION: 3.47.7
       FLUTTER_SHA256: dd9da574c3168460550117eb0e8dd0313ae934fabf64a82a6d557fff5fd1422e
+      FLUTTER_SHA256_X64: 17d39b000a5d0681e3f7b61a105a36f6f31dd41ab9073f625fd466f38035f901
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -105,10 +106,16 @@ jobs:
       - name: Install Flutter
         if: steps.flutter-sdk.outputs.cache-hit != 'true'
         run: |
-          archive="flutter_macos_arm64_${FLUTTER_VERSION}-stable.zip"
+          if [ "$(uname -m)" = "arm64" ]; then
+            archive="flutter_macos_arm64_${FLUTTER_VERSION}-stable.zip"
+            sha="$FLUTTER_SHA256"
+          else
+            archive="flutter_macos_${FLUTTER_VERSION}-stable.zip"
+            sha="$FLUTTER_SHA256_X64"
+          fi
           curl -fsSL -o "$RUNNER_TEMP/$archive" \
             "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/$archive"
-          echo "$FLUTTER_SHA256  $RUNNER_TEMP/$archive" | shasum -a 256 -c -
+          echo "$sha  $RUNNER_TEMP/$archive" | shasum -a 256 -c -
           mkdir -p ~/flutter-ios-sdk
           unzip -q "$RUNNER_TEMP/$archive" -x 'flutter/bin/cache/artifacts/engine/android-*/*' -d ~/flutter-ios-sdk
 
@@ -156,6 +163,7 @@ jobs:
       DSH_IOS_ENGINE_WORK: ${{ github.workspace }}/../engine-work
       FLUTTER_VERSION: 3.47.7
       FLUTTER_SHA256: dd9da574c3168460550117eb0e8dd0313ae934fabf64a82a6d557fff5fd1422e
+      FLUTTER_SHA256_X64: 17d39b000a5d0681e3f7b61a105a36f6f31dd41ab9073f625fd466f38035f901
     steps:
       - name: Reject conflicting dispatch modes
         if: ${{ inputs.regression_only && inputs.archive_only }}
@@ -238,24 +246,6 @@ jobs:
             app/ios/Engine/build/iphonesimulator/DshFlock.framework
             app/ios/Engine/build/iphonesimulator/DshRequireBuiltin.framework
 
-      - name: Install the iSH build tools
-        timeout-minutes: 15
-        env:
-          # Cold runners (e.g. macos-26-intel) can stall for half an hour in
-          # brew's auto-update; the pinned formulae do not need a fresh tap.
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-          HOMEBREW_NO_ENV_HINTS: "1"
-        run: |
-          # Homebrew ships ld.lld in its own formula now, not with llvm.
-          brew install llvm lld
-          python3 -m venv "$RUNNER_TEMP/ish-tools"
-          "$RUNNER_TEMP/ish-tools/bin/pip" install meson==1.7.2 ninja==1.11.1.4
-          echo "$RUNNER_TEMP/ish-tools/bin" >> "$GITHUB_PATH"
-          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
-          echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
-          PATH="$(brew --prefix lld)/bin:$PATH" ld.lld --version
-
       - name: Identify the pinned iSH build inputs
         id: ish-inputs
         run: |
@@ -273,6 +263,32 @@ jobs:
             app/ios/Engine/build/iphoneos/guest
             app/ios/Engine/build/iphonesimulator/guest
           key: ${{ runner.os }}-ish-${{ steps.ish-inputs.outputs.key }}
+          # The receipt is verified against the target identity (sources,
+          # Xcode, SDK) alone, so a cache built on another host arch (e.g.
+          # arm64 -> Intel) is safe to reuse; the exact key partitions by
+          # producer tools, hence the prefix fallback.
+          restore-keys: |
+            ${{ runner.os }}-ish-
+      - name: Install the iSH build tools
+        # Only needed when no verified cache was restored: Homebrew stopped
+        # shipping Intel macOS bottles (Sep 2026), so on macos-26-intel this
+        # step would build LLVM from source for hours.
+        if: steps.ish-cache.outputs.cache-hit != 'true' && steps.ish-cache.outputs.cache-matched-key == ''
+        timeout-minutes: 15
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+          HOMEBREW_NO_ENV_HINTS: "1"
+        run: |
+          # Homebrew ships ld.lld in its own formula now, not with llvm.
+          brew install llvm lld
+          python3 -m venv "$RUNNER_TEMP/ish-tools"
+          "$RUNNER_TEMP/ish-tools/bin/pip" install meson==1.7.2 ninja==1.11.1.4
+          echo "$RUNNER_TEMP/ish-tools/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
+          PATH="$(brew --prefix lld)/bin:$PATH" ld.lld --version
+
 
       - name: Compile iSH and its N-API owner for the simulator and device
         id: ish-build
@@ -465,9 +481,15 @@ jobs:
         id: install-flutter
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' && steps.flutter-sdk.outputs.cache-hit != 'true' }}
         run: |
-          archive="flutter_macos_arm64_${FLUTTER_VERSION}-stable.zip"
+          if [ "$(uname -m)" = "arm64" ]; then
+            archive="flutter_macos_arm64_${FLUTTER_VERSION}-stable.zip"
+            sha="$FLUTTER_SHA256"
+          else
+            archive="flutter_macos_${FLUTTER_VERSION}-stable.zip"
+            sha="$FLUTTER_SHA256_X64"
+          fi
           curl -fsSL -o "$RUNNER_TEMP/$archive" "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/$archive"
-          echo "$FLUTTER_SHA256  $RUNNER_TEMP/$archive" | shasum -a 256 -c -
+          echo "$sha  $RUNNER_TEMP/$archive" | shasum -a 256 -c -
           mkdir -p ~/flutter-ios-sdk
           unzip -q "$RUNNER_TEMP/$archive" -x 'flutter/bin/cache/artifacts/engine/android-*/*' -d ~/flutter-ios-sdk
 
