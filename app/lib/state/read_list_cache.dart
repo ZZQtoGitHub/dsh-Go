@@ -52,10 +52,12 @@ class ReadListCache {
   ReadListCache({
     DateTime Function()? now,
     this.ttl = const Duration(minutes: 10),
+    Duration? sessionTtl,
     this.maxEntries = 32,
     this.maxEntryBytes = 256 * 1024,
     this.maxBytes = 2 * 1024 * 1024,
-  }) : now = now ?? _monotonicClock();
+  }) : sessionTtl = sessionTtl ?? ttl,
+       now = now ?? _monotonicClock();
 
   static DateTime Function() _monotonicClock() {
     final start = DateTime.now();
@@ -65,6 +67,7 @@ class ReadListCache {
 
   final DateTime Function() now;
   final Duration ttl;
+  final Duration sessionTtl;
   final int maxEntries;
   final int maxEntryBytes;
   final int maxBytes;
@@ -80,6 +83,8 @@ class ReadListCache {
   Stream<void> get changes => _changes.stream;
   int get encodedBytes => _bytes;
   int get entryCount => _entries.length;
+  DateTime? snapshotAt(ReadListKey? key) => _entries[key]?.at;
+  DateTime _expires(ReadListKey key, DateTime at) => at.add(key.kind == ReadListKind.sessions ? sessionTtl : ttl);
   ReadListOrigin? origin(Object? value) => value == null ? null : _origins[value];
 
   int beginRefresh(ReadListKind kind, ReadListIdentity? identity) {
@@ -169,7 +174,7 @@ class ReadListCache {
         stamp == null ||
         !stamp.confirmed ||
         stamp.identity != key.identity ||
-        !now().isBefore(stamp.at.add(ttl))) {
+        !now().isBefore(_expires(key, stamp.at))) {
       return false;
     }
     final previous = _entries[key];
@@ -209,7 +214,7 @@ class ReadListCache {
   void _prune() {
     final expired = [
       for (final e in _entries.entries)
-        if (!now().isBefore(e.value.at.add(ttl))) e.key,
+        if (!now().isBefore(_expires(e.key, e.value.at))) e.key,
     ];
     for (final key in expired) {
       _remove(key);
@@ -219,7 +224,7 @@ class ReadListCache {
   void _arm() {
     _expiry?.cancel();
     if (_entries.isEmpty || _closed) return;
-    final until = _entries.values.map((e) => e.at.add(ttl)).reduce((a, b) => a.isBefore(b) ? a : b);
+    final until = _entries.entries.map((e) => _expires(e.key, e.value.at)).reduce((a, b) => a.isBefore(b) ? a : b);
     _expiry = Timer(until.difference(now()), () {
       _prune();
       _notify();
@@ -497,7 +502,9 @@ int _sessionsBytes(
 }
 
 final readListCacheProvider = Provider((ref) {
-  final cache = ReadListCache();
+  // Retain title-only session lists during a commute. Other snapshots
+  // still expire after ten minutes. Changing identity selects a new key.
+  final cache = ReadListCache(sessionTtl: const Duration(hours: 1));
   ref.onDispose(cache.close);
   return cache;
 });

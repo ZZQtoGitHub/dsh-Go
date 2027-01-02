@@ -127,6 +127,7 @@ class _Pair {
   final Socket socket;
   final TunnelChannel channel;
   final StreamSubscription<List<int>> _up;
+  StreamSubscription<List<int>>? _down;
 
   /// Bytes the client sent before its channel existed; written first.
   final List<List<int>> _early;
@@ -136,16 +137,19 @@ class _Pair {
   bool _endAfterPump = false;
 
   void start() {
-    // addStream pauses the channel stream whenever the local socket cannot
-    // accept more bytes, so the flow-control pause propagates back through the
-    // SSH isolate to the remote server instead of buffering without limit.
-    unawaited(
-      socket.addStream(channel.stream).then((_) async {
+    // A client reset can fail the write sink independently of the read
+    // stream, before the channel is done and we flush the socket.
+    unawaited(socket.done.then<void>((_) {}, onError: (Object _) => destroy()));
+    _down = channel.stream.listen(
+      socket.add,
+      onDone: () async {
         try {
           await socket.flush();
         } catch (_) {}
         destroy();
-      }, onError: (Object _) => destroy()),
+      },
+      onError: (Object _) => destroy(),
+      cancelOnError: true,
     );
     unawaited(_pumpEarly());
   }
@@ -190,6 +194,7 @@ class _Pair {
     if (_done) return;
     _done = true;
     unawaited(_up.cancel());
+    unawaited(_down?.cancel());
     try {
       channel.destroy();
     } catch (_) {}

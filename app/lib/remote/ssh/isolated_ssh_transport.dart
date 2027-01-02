@@ -41,6 +41,9 @@ const int _cmdExecClose = 14;
 // socket stop being read once the in-flight chunks drain, so a slow consumer
 // (file write, busy UI) no longer grows unbounded queues on either side.
 const int _cmdFlow = 15;
+// Main isolate -> worker isolate: read a file through the SFTP subsystem
+// (an attach-only DSH can publish its launch token to a file).
+const int _cmdReadTokenFile = 16;
 
 /// Stream identifiers carried by [_cmdFlow].
 const int _flowTunnel = 0;
@@ -66,7 +69,7 @@ const int _evExecDoneError = 115;
 
 /// Same surface as [DartSshTransport], with every SSH operation executed in a
 /// background isolate. The UI isolate only sends requests and relays bytes.
-class IsolatedSshTransport implements SshTransport, RemoteBootstrapShell, RemotePlatformShell, SshExecTransport {
+class IsolatedSshTransport implements SshTokenFileTransport, RemoteBootstrapShell, RemotePlatformShell, SshExecTransport {
   IsolatedSshTransport._(this._isolate, this._rx);
 
   final Isolate _isolate;
@@ -410,11 +413,15 @@ class IsolatedSshTransport implements SshTransport, RemoteBootstrapShell, Remote
   }
 
   @override
-  Future<RemoteExecResult> runBootstrap(String script, {required Duration timeout}) async {
-    final result = (await _request(<Object?>[_cmdRunBootstrap, script, timeout.inMilliseconds]) as List)
+  Future<RemoteExecResult> runBootstrap(String script, {required Duration timeout, bool login = true}) async {
+    final result = (await _request(<Object?>[_cmdRunBootstrap, script, timeout.inMilliseconds, login]) as List)
         .cast<Object?>();
     return RemoteExecResult(result[0] as int?, result[1] as String, result[2] as String);
   }
+
+  @override
+  Future<String> readTokenFile(String path) async =>
+      await _request(<Object?>[_cmdReadTokenFile, path], timeout: const Duration(seconds: 30)) as String;
 
   @override
   Future<SshExecChannel> execute(String command, {Duration timeout = const Duration(seconds: 30)}) async {
@@ -809,6 +816,9 @@ class _SshWorker {
       case _cmdRunBootstrap:
         unawaited(_run(raw.cast<Object?>(), bootstrap: true));
         return;
+      case _cmdReadTokenFile:
+        unawaited(_readTokenFile(raw.cast<Object?>()));
+        return;
       case _cmdOpenTunnel:
         unawaited(_openTunnel(raw.cast<Object?>()));
         return;
@@ -951,9 +961,23 @@ class _SshWorker {
     try {
       final transport = _need();
       final result = bootstrap
-          ? await transport.runBootstrap(script, timeout: timeout)
+          ? await transport.runBootstrap(
+              script,
+              timeout: timeout,
+              login: msg.length <= 4 || msg[4] != false,
+            )
           : await transport.run(script, timeout: timeout);
       _reply(reqId, <Object?>[result.exitCode, result.stdout, result.stderr]);
+    } catch (error) {
+      _replyError(reqId, error);
+    }
+  }
+
+  Future<void> _readTokenFile(List<Object?> msg) async {
+    final reqId = msg[1] as int;
+    try {
+      final line = await _need().readTokenFile(msg[2] as String);
+      _reply(reqId, line);
     } catch (error) {
       _replyError(reqId, error);
     }
